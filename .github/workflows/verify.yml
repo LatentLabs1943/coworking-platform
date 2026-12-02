@@ -42,3 +42,19 @@ jobs:
       - name: Check JavaScript syntax
         run: for file in public/*.js; do node --check "$file"; done
       - run: docker build -t coworking-check .
+      - name: Run the deployment image with PostgreSQL
+        run: |
+          key=$(php -r 'echo "base64:".base64_encode(random_bytes(32));')
+          docker run -d --name coworking-ci --network host \
+            -e APP_KEY="$key" -e APP_URL=http://127.0.0.1 \
+            -e SANCTUM_STATEFUL_DOMAINS=127.0.0.1 \
+            -e SESSION_SECURE_COOKIE=false \
+            -e 'DB_URL=postgresql://postgres:test-only-password@127.0.0.1:5432/coworking_tests' \
+            coworking-check
+          python3 scripts/check_http.py http://127.0.0.1
+      - name: Collect container diagnostics
+        if: failure()
+        run: docker logs coworking-ci --tail 100
+      - name: Stop deployment container
+        if: always()
+        run: docker rm -f coworking-ci || true

@@ -3,6 +3,8 @@
 Use a Render **Free** Docker web service and a dedicated Neon **Free** PostgreSQL project. Keep both accounts card-free; do not select trials, paid plans or upgrades. Render’s free instance and build quotas are shared with other services; sleeping/cold starts and quota suspensions are expected. Neon’s Free quota also applies.
 
 1. Create a dedicated empty Neon project in Frankfurt. The connection role needs access only to this project/database, including schema migrations. Use its direct PostgreSQL connection with SSL; do not share the URL in chat, commit it, or paste it into a terminal command.
+Before deployment on Windows, run `pwsh -NoProfile -File scripts/configure-hosting.ps1` from the checkout. Use the direct connection URL and your chosen first administrator credentials. The helper stores `.coworking-hosting.xml` with Windows account encryption; it is ignored by both Git and Docker. It never prints credentials. Tell Codex **hosting configured** when done. Credentials are used for this dedicated Render service and database provisioning only. Keep a copy of the generated APP_KEY in your own secret manager after deployment; the encrypted file can be removed after the hosted environment is verified.
+
 2. Publish the reviewed implementation branch, then create a Render Free Docker service from it in Frankfurt. Supply secrets through Render’s Environment page. Do not publish a broken placeholder or claim deployment before the health check succeeds.
 3. Configure these environment variables:
 

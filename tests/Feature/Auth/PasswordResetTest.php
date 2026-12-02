@@ -36,3 +36,10 @@ test('password can be reset with valid token', function () {
         return true;
     });
 });
+
+
+test('unconfigured production email recovery reports unavailability',function(){
+    app()->detectEnvironment(fn()=>'production');
+    config(['mail.default'=>'log']);
+    $this->postJson('/forgot-password',['email'=>'test@example.test'])->assertStatus(503);
+});

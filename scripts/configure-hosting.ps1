@@ -8,7 +8,8 @@ $dbSecret = Read-Host 'Paste the direct Neon PostgreSQL URL (hidden)' -AsSecureS
 $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($dbSecret)
 try {
     $raw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
-    $uri = [Uri]$raw
+    $uri = $null
+    if (-not [Uri]::TryCreate($raw, [UriKind]::Absolute, [ref]$uri)) { throw 'Enter a valid Neon PostgreSQL URL.' }
     if ($uri.Scheme -notin @('postgres','postgresql') -or -not $uri.Host.EndsWith('.neon.tech') -or -not $uri.UserInfo -or $uri.Query -notmatch 'sslmode=(require|verify-full)') { throw 'Use a direct Neon PostgreSQL URL with sslmode=require or verify-full.' }
     if ($uri.Host.Contains('-pooler.')) { throw 'Choose the Direct connection, not the pooled URL, for schema migrations.' }
 } finally {
