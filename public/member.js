@@ -12,7 +12,7 @@ export async function catalog(page=1) {
 }
 export function details(pid) {
     const s=state.spaces.find(s=>s.pid===pid); if(!s) return;
-    modal(s.name,`<p class="dialog-description">${esc(s.description)}<br>${esc(s.location)}</p><h3>Opening hours · EAT</h3>${hoursHTML(s.opening_hours)}<h3>Amenities</h3><div class="tags">${s.amenities.map(a=>`<span class="tag">${esc(a.name)}</span>`).join('')}</div>${s.email?`<p>Contact: <a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`:''}${s.phone?`<p>Phone: ${esc(s.phone)}</p>`:''}${s.website?`<p><a href="${esc(s.website)}" target="_blank" rel="noopener noreferrer">Visit space website</a></p>`:''}`,'THE SPACE');
+    modal(s.name,`<p class="dialog-description">${esc(s.description)}<br>${esc(s.location)}</p><h3>Opening hours · EAT</h3>${hoursHTML(s.opening_hours)}<h3>Amenities</h3><div class="tags">${s.amenities.map(a=>`<span class="tag">${esc(a.name)}</span>`).join('')}</div>${s.email?`<p>Contact: <a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`:''}${s.phone?`<p>Phone: ${esc(s.phone)}</p>`:''}${s.website?.startsWith('https://')?`<p><a href="${esc(s.website)}" target="_blank" rel="noopener noreferrer">Visit space website</a></p>`:''}`,'THE SPACE');
 }
 let availabilityVersion=0, quoteVersion=0, requestKey, quoteSnapshot;
 export async function bookingForm(pid) {

@@ -6,6 +6,9 @@ export async function refreshUser() {
 }
 export function authForm(mode='login',after) {
     const register=mode==='register',forgot=mode==='forgot',reset=mode==='reset';
+    if(forgot && $('meta[name="recovery-enabled"]').content!=='true') {
+        modal('Password recovery.', '<p class="dialog-description">Email delivery has not been configured for this studio. Contact the studio administrator for account recovery.</p>');return;
+    }
     modal(register?'Make room for good work.':forgot?'Reset your password.':reset?'A fresh start.':'Welcome back.',`
       <p class="dialog-description">${register?'Create your member account to reserve desks and meeting rooms.':forgot?'Enter your email and we’ll send a reset link if an account exists.':reset?'Choose a new password for your account.':'Sign in to book your next workday.'}</p>
       <form id="auth-form" class="form-stack">${register?'<label>Your name<input name="name" autocomplete="name" maxlength="120" required></label>':''}

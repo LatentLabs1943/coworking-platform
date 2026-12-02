@@ -17,6 +17,7 @@ class PasswordResetLinkController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        abort_if(app()->environment('production') && in_array(config('mail.default'), ['log', 'array']), 503, 'Email recovery has not been configured. Contact the studio administrator.');
         $request->validate([
             'email' => ['required', 'email'],
         ]);
