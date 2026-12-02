@@ -12,6 +12,7 @@ Before deployment on Windows, run `powershell.exe -NoProfile -ExecutionPolicy Re
 | --- | --- |
 | APP_ENV | production |
 | APP_DEBUG | false |
+| DEMO_CATALOG | true for the labeled portfolio demonstration |
 | APP_URL | The service’s HTTPS URL |
 | APP_KEY | A persistent generated Laravel encryption key (keep private) |
 | SANCTUM_STATEFUL_DOMAINS | The service hostname, without protocol |

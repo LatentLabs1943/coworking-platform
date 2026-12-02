@@ -54,6 +54,7 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
     'frontend_url' => env('APP_URL', 'http://localhost'),
+    'demo_catalog' => (bool) env('DEMO_CATALOG', false),
 
     /*
     |--------------------------------------------------------------------------
