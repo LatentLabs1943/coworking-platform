@@ -1,3 +1,4 @@
+#Requires -Version 5.1
 # Store hosting credentials encrypted for your Windows account, outside Git.
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $PSScriptRoot '../.coworking-hosting.xml'
@@ -26,7 +27,15 @@ $a = [Net.NetworkCredential]::new('', $password).Password
 $b = [Net.NetworkCredential]::new('', $confirmation).Password
 if ($a -cne $b) { throw 'Passwords must match.' }
 $a = $null; $b = $null
-$key = 'base64:' + [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$keyBytes = New-Object byte[] 32
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $rng.GetBytes($keyBytes)
+    $key = 'base64:' + [Convert]::ToBase64String($keyBytes)
+} finally {
+    $rng.Dispose()
+    [Array]::Clear($keyBytes, 0, $keyBytes.Length)
+}
 [pscustomobject]@{
     DatabaseUrl = $dbSecret
     AppKey = ConvertTo-SecureString $key -AsPlainText -Force
