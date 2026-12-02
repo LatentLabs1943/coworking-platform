@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Booking;
+use App\Models\Desk;
+use App\Models\MeetingRoom;
+use Carbon\CarbonImmutable as Date;
+use Illuminate\Validation\ValidationException;
+
+class AvailabilityService
+{
+    public const ZONE = 'Africa/Addis_Ababa';
+
+    public function asset(string $type, string $pid): Desk|MeetingRoom
+    {
+        $class = match ($type) {
+            'desk' => Desk::class,
+            'meeting_room' => MeetingRoom::class,
+            default => throw ValidationException::withMessages(['type' => 'Choose desk or meeting_room.']),
+        };
+        return $class::with('space')->where('pid', $pid)->firstOrFail();
+    }
+
+    public function interval(array $input): array
+    {
+        foreach (['start_datetime', 'end_datetime'] as $field) {
+            $value = $input[$field] ?? '';
+            if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:(00|30)$/D', $value)) {
+                throw ValidationException::withMessages([$field => 'Use a local EAT date/time in half-hour increments.']);
+            }
+            try {
+                $date = Date::createFromFormat('!Y-m-d\TH:i', $value, self::ZONE);
+                if ($date->format('Y-m-d\TH:i') !== $value) {
+                    throw new \InvalidArgumentException;
+                }
+            } catch (\Throwable) {
+                throw ValidationException::withMessages([$field => 'Enter a valid date and time.']);
+            }
+            $dates[] = $date;
+        }
+        [$start, $end] = $dates;
+        if ($start->lte(Date::now(self::ZONE)) || $start->gt(Date::now(self::ZONE)->startOfDay()->addDays(90)->endOfDay()) || $end->lte($start) || ! $start->isSameDay($end) || $start->diffInMinutes($end) > 480) {
+            throw ValidationException::withMessages(['start_datetime' => 'Choose a future, same-day reservation of 30 minutes to 8 hours within the next 90 days.']);
+        }
+        return [$start, $end];
+    }
+
+    public function quote(Desk|MeetingRoom $asset, Date $start, Date $end): array
+    {
+        $windows = $asset->space->opening_hours[strtolower($start->format('l'))] ?? [];
+        $inside = false;
+        foreach ($windows as $window) {
+            if ($start->format('H:i') >= $window['open'] && $end->format('H:i') <= $window['close']) {
+                $inside = true;
+            }
+        }
+        if ($asset->space->status->value !== 'active' || $asset->status->value !== 'available' || $asset->hourly_rate === null || ! $inside) {
+            throw ValidationException::withMessages(['availability' => 'This resource is unavailable during these hours. Check opening windows and maintenance status.']);
+        }
+        // Decimal DB strings become integer cents, never client-supplied totals.
+        $hourlyCents = (int) round((float) $asset->hourly_rate * 100);
+        $minutes = (int) $start->diffInMinutes($end);
+        $cents = (int) round($hourlyCents * $minutes / 60, 0, PHP_ROUND_HALF_UP);
+        return ['currency' => 'ETB', 'minutes' => $minutes, 'hourly_rate' => number_format($hourlyCents / 100, 2, '.', ''), 'total_amount' => number_format($cents / 100, 2, '.', '')];
+    }
+
+    public function conflicts(Desk|MeetingRoom $asset, Date $start, Date $end): bool
+    {
+        return $asset->bookings()->whereIn('status', ['pending', 'confirmed'])
+            ->where('start_datetime', '<', $end->utc()->format('Y-m-d H:i:s'))
+            ->where('end_datetime', '>', $start->utc()->format('Y-m-d H:i:s'))->exists();
+    }
+
+    public function day(Desk|MeetingRoom $asset, string $date): array
+    {
+        try {
+            $day = Date::createFromFormat('!Y-m-d', $date, self::ZONE);
+            if ($day->format('Y-m-d') !== $date || $day->lt(Date::now(self::ZONE)->startOfDay()) || $day->gt(Date::now(self::ZONE)->startOfDay()->addDays(90))) {
+                throw new \InvalidArgumentException;
+            }
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['date' => 'Choose a valid date within the next 90 days.']);
+        }
+        $bookings = $asset->bookings()->whereIn('status', ['pending', 'confirmed'])
+            ->where('start_datetime', '<', $day->addDay()->utc()->format('Y-m-d H:i:s'))
+            ->where('end_datetime', '>', $day->utc()->format('Y-m-d H:i:s'))->get();
+        $slots = [];
+        for ($minute = 0; $minute < 1440; $minute += 30) {
+            $start = $day->addMinutes($minute);
+            $end = $start->addMinutes(30);
+            if (! $end->isSameDay($start) || $start->lte(Date::now(self::ZONE))) {
+                continue;
+            }
+            try {
+                $quote = $this->quote($asset, $start, $end);
+            } catch (ValidationException) {
+                continue;
+            }
+            $busy = $bookings->contains(fn (Booking $booking) => $booking->start_datetime->lt($end) && $booking->end_datetime->gt($start));
+            $slots[] = ['start' => $start->format('Y-m-d\TH:i'), 'end' => $end->format('Y-m-d\TH:i'), 'available' => ! $busy, 'total_amount' => $quote['total_amount']];
+        }
+        return ['date' => $date, 'timezone' => self::ZONE, 'currency' => 'ETB', 'slots' => $slots];
+    }
+}
