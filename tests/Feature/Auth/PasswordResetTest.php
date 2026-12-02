@@ -41,5 +41,6 @@ test('password can be reset with valid token', function () {
 test('unconfigured production email recovery reports unavailability',function(){
     app()->detectEnvironment(fn()=>'production');
     config(['mail.default'=>'log']);
-    $this->postJson('/forgot-password',['email'=>'test@example.test'])->assertStatus(503);
+    $token=\Illuminate\Support\Str::random(40);
+    $this->withSession(['_token'=>$token])->postJson('/forgot-password',['email'=>'test@example.test'],['X-CSRF-TOKEN'=>$token])->assertStatus(503);
 });
