@@ -27,3 +27,6 @@ Thumbs.db
 /storage/framework/cache/*
 !/storage/framework/cache/.gitignore
 !/storage/framework/cache/data/
+
+.coworking-hosting.xml
+.env.operator
