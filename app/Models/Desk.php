@@ -24,6 +24,7 @@ class Desk extends Model
    ];
 
     protected $casts = [
+        'hourly_rate' => 'decimal:2',
         'type' => DeskTypeEnum::class,
         'status' => AssetStatusEnum::class,
     ];

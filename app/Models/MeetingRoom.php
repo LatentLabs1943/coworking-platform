@@ -21,6 +21,7 @@ class MeetingRoom extends Model
     ];
 
     protected $casts = [
+        'hourly_rate' => 'decimal:2',
         'status' => AssetStatusEnum::class,
     ];
 

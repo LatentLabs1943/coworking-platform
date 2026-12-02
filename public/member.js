@@ -3,7 +3,7 @@ import {authForm} from './auth.js';
 const plan = `<svg viewBox="0 0 220 220" aria-hidden="true"><path d="M12 12h196v196H12Z" fill="#fbfafc" stroke="#242033" stroke-width="4"/><path d="M130 12v85h78M12 140h85v68" fill="none" stroke="#242033" stroke-width="4"/><g fill="#aa99d5" stroke="#242033" stroke-width="2"><rect x="37" y="40" width="65" height="26" rx="3"/><rect x="37" y="91" width="65" height="26" rx="3"/><rect x="133" y="146" width="48" height="26" rx="12"/></g><g fill="#d9e674" stroke="#242033" stroke-width="2"><circle cx="165" cy="51" r="21"/><circle cx="51" cy="176" r="16"/></g><g fill="#242033"><circle cx="52" cy="29" r="6"/><circle cx="88" cy="29" r="6"/><circle cx="52" cy="129" r="6"/><circle cx="151" cy="184" r="6"/><circle cx="175" cy="184" r="6"/></g></svg>`;
 export async function catalog(page=1) {
     const filters=formData($('#filters'));
-    const result=await api('/api/spaces?'+new URLSearchParams({search:filters.search,page}));
+    const result=await api('/api/spaces?'+new URLSearchParams({search:filters.search,type:filters.type,capacity:filters.capacity,page}));
     state.spaces=result.data;
     const visible=result.data.map(s=>({...s,resources:s.resources.filter(a=>(!filters.type||a.type===filters.type)&&a.capacity>=Number(filters.capacity))})).filter(s=>s.resources.length);
     $('#result-count').textContent=`${visible.length} spaces on this page`;

@@ -11,6 +11,15 @@ class SpaceController extends Controller
         $q=Space::with(['amenities','desks.space','meeting_rooms.equipment','meeting_rooms.space'])->orderBy('name');
         if(!Access::admin($r->user())) $q->where(fn($q)=>$q->where('status','active')->orWhere(fn($q)=>$q->where('manager_id',$r->user()?->id)->whereRaw('? = ?',[$r->user()?->role?->value,'space_manager'])));
         if($r->filled('search')) $q->where(fn($q)=>$q->where('name','like','%'.mb_substr($r->string('search'),0,100).'%')->orWhere('location','like','%'.mb_substr($r->string('search'),0,100).'%'));
+        $r->validate(['type'=>'nullable|in:desk,meeting_room', 'capacity'=>'nullable|integer|min:1|max:500']);
+        if($r->filled('type') || $r->integer('capacity',1)>1) {
+            $type=$r->input('type'); $capacity=$r->integer('capacity',1);
+            $q->where(function($q)use($type,$capacity){
+                if($type!=='meeting_room' && $capacity<=1) $q->whereHas('desks');
+                if($type!=='desk') $q->orWhereHas('meeting_rooms',fn($r)=>$r->where('capacity','>=',$capacity));
+                if($type==='desk' && $capacity>1) $q->whereRaw('1=0');
+            });
+        }
         $p=$q->paginate(12);
         return response()->json(['data'=>$p->getCollection()->map(fn($s)=>Presenter::space($s,$r->user())),'current_page'=>$p->currentPage(),'last_page'=>$p->lastPage()]);
     }
