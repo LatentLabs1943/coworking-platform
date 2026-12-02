@@ -20,6 +20,7 @@ class Desk extends Model
         'daily_rate',
         'monthly_rate',
         'status',
+        'space_id',
    ];
 
     protected $casts = [

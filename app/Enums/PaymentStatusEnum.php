@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-enum PaymentStatusEnum
+enum PaymentStatusEnum: string
 {
     case PENDING = 'pending';
     case COMPLETED = 'completed';

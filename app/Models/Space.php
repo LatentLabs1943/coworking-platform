@@ -21,6 +21,7 @@ class Space extends Model
         'email',
         'phone',
         'website',
+        'manager_id',
     ];
 
     protected $casts = [

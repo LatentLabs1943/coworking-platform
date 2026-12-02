@@ -16,7 +16,7 @@ class MeetingRoom extends Model
         'name',
         'capacity',
         'hourly_rate',
-        'equipment',
+        'space_id',
         'status',
     ];
 
