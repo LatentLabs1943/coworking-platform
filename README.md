@@ -1,61 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Coworking
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Laravel coworking platform for discovering spaces in Addis Ababa, reserving desks and meeting rooms, and managing a studio’s resources and opening hours. Built on the original LatentLabs1943 application, with a complete member and manager interface.
 
-## About Laravel
+## Run locally
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Requires PHP 8.4+, Composer 2, and the PDO SQLite, mbstring, intl, fileinfo and OpenSSL extensions. No Node build or external API keys are required. PostgreSQL is also supported.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+# Create an empty database/database.sqlite file before migrating.
+php artisan migrate --seed
+composer dev
+```
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Open http://127.0.0.1:4190. On PowerShell use `Copy-Item` and `New-Item -ItemType File database/database.sqlite` for the file setup. The checked-in development router works on Windows and Linux.
 
-## Learning Laravel
+The local-only demo seeder creates two fictional spaces, four desks, four meeting rooms, shared amenities/equipment, and these test accounts:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+| Role | Email | Password |
+| --- | --- | --- |
+| Member | member@example.test | Coworking-demo-2026 |
+| Space manager | manager@example.test | Coworking-demo-2026 |
+| Administrator | admin@example.test | Coworking-demo-2026 |
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+DemoSeeder refuses to run outside local/testing. Re-running it retains existing records and passwords; use a fresh disposable database for a completely clean demo. Never use demo accounts on a public deployment.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## What works
 
-## Laravel Sponsors
+- Search by space/neighborhood, desk/room and capacity; inspect opening hours and facilities.
+- Cookie session registration/sign-in/sign-out, throttled login, CSRF protection and password reset screens. No browser bearer tokens are stored. Mail delivery requires your own SMTP configuration; local mail is logged.
+- Availability by date, accessible start-time buttons, duration selection, server quotes, confirmation, private reservation history and cancellation.
+- Assigned managers edit space details and split opening windows, add/edit desks and rooms, set rates/capacity/equipment and take resources out of service. They can inspect and cancel future reservations in their own spaces.
+- Administrators create spaces, assign existing managers, and maintain shared amenities/equipment. Operators provision accounts with `php artisan coworking:create-user email@example.com --role=admin --name="Your name"`; passwords are entered through hidden prompts. Public registration always creates a member.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Booking rules
 
-### Premium Partners
+All input and UI times are Africa/Addis_Ababa (UTC+3); database timestamps are UTC. Choose a future same-day reservation, in 30-minute increments, up to eight hours and 90 days ahead. The entire interval must fit one opening window. Closed days, lunch breaks, inactive spaces, unavailable assets and occupied intervals cannot be booked. Adjacent reservations are permitted.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Prices are hourly ETB rates calculated in integer cents, rounded half-up once on the total. Submitted amounts/status/user IDs are ignored. Reservations are confirmed immediately without collecting online payment; payment is arranged directly with the space. There is no payment provider integration.
 
-## Contributing
+Creating a reservation locks the member row (idempotency) and resource row (availability) inside a database transaction before re-reading state. Cancellation and resource status edits use the same resource write lock. SQLite uses a no-op UPDATE rather than FOR UPDATE so the lock is effective there too. A per-member UUID request key prevents duplicate submissions; replaying a cancelled booking returns its cancelled record and does not recreate it.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Only pending/confirmed bookings block time. Future reservations may be cancelled by their member, assigned manager or an administrator. Cancelling preserves the record and releases the interval. Manager changes to hours/rates/status affect new bookings; existing reservations are retained and need explicit cancellation if affected.
 
-## Code of Conduct
+## Data relationships
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```mermaid
+erDiagram
+    USER ||--o{ SPACE : manages
+    SPACE ||--o{ DESK : contains
+    SPACE ||--o{ MEETING_ROOM : contains
+    SPACE }o--o{ AMENITY : offers
+    MEETING_ROOM }o--o{ EQUIPMENT : includes
+    USER ||--o{ BOOKING : makes
+    DESK ||--o{ BOOKING : reserves
+    MEETING_ROOM ||--o{ BOOKING : reserves
+```
 
-## Security Vulnerabilities
+Bookings retain the existing Eloquent polymorphic bookable relationship. API responses use explicit presenters to avoid exposing member details, internal IDs or idempotency hashes. Availability never returns member identities or notes. Resource/space DELETE operations retire rather than physically delete records, preserving booking history.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## API
 
-## License
+Same-origin browser sessions use `/login`, `/register`, `/logout`, `/forgot-password`, `/reset-password` with web CSRF protection. The old token-issuing `/api/login` and `/api/register` routes are intentionally replaced with the session routes. Set APP_URL and SANCTUM_STATEFUL_DOMAINS to the actual origin, including the local development port.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- GET `/api/spaces?search=&type=desk|meeting_room&capacity=4&page=1`
+- GET `/api/spaces/{pid}` and `/api/availability?type=desk&resource_pid={pid}&date=YYYY-MM-DD`
+- POST `/api/quote` with type, resource_pid, start_datetime and end_datetime (`YYYY-MM-DDTHH:mm`, local EAT).
+- GET/POST `/api/bookings`, GET `/api/bookings/{pid}`, POST `/api/bookings/{pid}/cancel`. Creation also requires a UUID request_key; notes are optional.
+- GET `/api/bookings?space_pid={pid}` for manager history. CRUD `/api/spaces`, `/api/desks`, `/api/meeting-rooms`, `/api/amenities`, `/api/equipment` enforce server authorization.
+
+Collections are paginated (spaces 12, reservations/resources 20). Managers only see assigned inactive spaces. Resource moves between spaces are rejected. Amenity/equipment arrays replace their pivot assignments, including empty arrays.
+
+## Verification
+
+```sh
+php artisan test --compact
+python scripts/check_concurrency.py
+composer audit --locked
+```
+
+The concurrency script creates and removes an isolated temporary SQLite database and races independent PHP processes as different members. It never uses your application database. CI checks the application on SQLite and PostgreSQL, runs the concurrency exercise, audits dependencies, checks JS syntax and builds the deployment image.
+
+For browser checks, run the server and open `/_responsive` in local/testing. Its same-origin iframe provides measured 390px and 1440px viewports. The route is unavailable in production. Verify member sign-in, quote/confirmation/history/cancellation, manager hours/resources, and keyboard dialog controls.
+
+## Deploy without paid services
+
+The Docker image runs PHP 8.4 and Apache with the public/ document root. It supports a persistent external PostgreSQL database. Do not use local SQLite on ephemeral hosting: it would lose reservations on restart. See [deployment instructions](docs/deployment.md).
+
+The upgrade migration is additive and gives existing space owners the space_manager role. Back up an existing database before `php artisan migrate --force`; do not run migrate:fresh on real data. Existing pivot duplicates must be resolved before the migration adds unique pair constraints. No real deployment database has been changed by this branch.
+
+## Scope
+
+This release implements the booking and management vision in [the supplied discussion](https://chatgpt.com/share/6b0fe084-c438-83ea-a881-c4812755e7b9). It does not add memberships, recurring reservations, asset moves, online payments, email booking notifications or multi-timezone spaces. The initial schema’s daily/monthly rate columns are retained for compatibility but the booking engine uses hourly pricing. Half-hour selection and the 90-day horizon are explicit product defaults, adjustable in the availability service.

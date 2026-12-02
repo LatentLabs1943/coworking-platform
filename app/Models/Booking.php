@@ -22,12 +22,18 @@ class Booking extends Model
         'status',
         'booking_reference',
         'notes',
+        'user_id',
+        'request_key',
+        'payload_hash',
+        'cancelled_at',
     ];
 
     protected $casts = [
         'status' => BookingStatusEnum::class,
         'start_datetime' => 'datetime',
         'end_datetime' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'total_amount' => 'decimal:2',
     ];
 
     public function user()

@@ -1,48 +1,56 @@
 <?php
-
 namespace App\Http\Controllers;
-
+use App\Models\{Booking,Space,Desk,MeetingRoom};
+use App\Services\{Access,AvailabilityService,BookingService,Presenter};
 use Illuminate\Http\Request;
-
 class BookingController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request)
     {
-        //
+        $query=Booking::with('bookable.space');
+        if($request->filled('space_pid')) {
+            $space=Space::where('pid',$request->string('space_pid'))->firstOrFail();
+            Access::manage($request->user(),$space);
+            $query->whereHasMorph('bookable',[Desk::class,MeetingRoom::class],fn($a)=>$a->where('space_id',$space->id));
+        } else { $query->where('user_id',$request->user()->id); }
+        $page=$query->orderByDesc('start_datetime')->paginate(20);
+        return response()->json(['data'=>$page->getCollection()->map(fn($b)=>Presenter::booking($b)),
+            'current_page'=>$page->currentPage(),'last_page'=>$page->lastPage()]);
     }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(Request $request, BookingService $service)
     {
-        //
+        $data=$request->validate(['type'=>'required|in:desk,meeting_room','resource_pid'=>'required|string|max:64',
+            'start_datetime'=>'required|string|max:16','end_datetime'=>'required|string|max:16',
+            'notes'=>'nullable|string|max:1000','request_key'=>'required|uuid']);
+        $data['notes']=$data['notes']??null;
+        return response()->json(Presenter::booking($service->create($request->user(),$data)),201);
     }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function show(Request $request,string $pid)
     {
-        //
+        $b=Booking::with('bookable.space')->where('pid',$pid)->firstOrFail();
+        abort_unless($b->user_id===$request->user()->id || Access::manages($request->user(),$b->bookable->space),403);
+        return response()->json(Presenter::booking($b));
     }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
+    public function cancel(Request $request,string $pid,BookingService $service)
     {
-        //
+        return response()->json(Presenter::booking($service->cancel($request->user(),Booking::where('pid',$pid)->firstOrFail())));
     }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
+    public function availability(Request $request,AvailabilityService $service)
     {
-        //
+        $data=$request->validate(['type'=>'required|in:desk,meeting_room','resource_pid'=>'required|string|max:64','date'=>'required|date_format:Y-m-d']);
+        $asset=$service->asset($data['type'],$data['resource_pid']);
+        Access::view($request->user(),$asset->space);
+        return response()->json($service->day($asset,$data['date']));
+    }
+    public function quote(Request $request,AvailabilityService $service)
+    {
+        $data=$request->validate(['type'=>'required|in:desk,meeting_room','resource_pid'=>'required|string|max:64',
+            'start_datetime'=>'required|string|max:16','end_datetime'=>'required|string|max:16']);
+        $asset=$service->asset($data['type'],$data['resource_pid']);
+        Access::view($request->user(),$asset->space);
+        [$start,$end]=$service->interval($data);
+        $quote=$service->quote($asset,$start,$end);
+        abort_if($service->conflicts($asset,$start,$end),409,'This time is already reserved.');
+        return response()->json($quote);
     }
 }

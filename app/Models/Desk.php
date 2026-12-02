@@ -20,9 +20,11 @@ class Desk extends Model
         'daily_rate',
         'monthly_rate',
         'status',
+        'space_id',
    ];
 
     protected $casts = [
+        'hourly_rate' => 'decimal:2',
         'type' => DeskTypeEnum::class,
         'status' => AssetStatusEnum::class,
     ];

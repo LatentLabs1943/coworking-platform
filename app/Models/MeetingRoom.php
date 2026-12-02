@@ -16,11 +16,12 @@ class MeetingRoom extends Model
         'name',
         'capacity',
         'hourly_rate',
-        'equipment',
+        'space_id',
         'status',
     ];
 
     protected $casts = [
+        'hourly_rate' => 'decimal:2',
         'status' => AssetStatusEnum::class,
     ];
 

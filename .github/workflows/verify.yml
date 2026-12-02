@@ -1,0 +1,60 @@
+name: Verify coworking platform
+on:
+  push:
+    branches: [main, feat/complete-coworking-platform]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: coworking_tests
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, pdo_pgsql
+          coverage: none
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test --compact
+      - run: python3 scripts/check_concurrency.py
+      - name: Run application checks on PostgreSQL
+        run: php artisan test --compact
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: coworking_tests
+          DB_USERNAME: postgres
+          DB_PASSWORD: test-only-password
+      - run: composer audit --locked
+      - name: Check JavaScript syntax
+        run: for file in public/*.js; do node --check "$file"; done
+      - run: docker build -t coworking-check .
+      - name: Run the deployment image with PostgreSQL
+        run: |
+          key=$(php -r 'echo "base64:".base64_encode(random_bytes(32));')
+          docker run -d --name coworking-ci --network host \
+            -e APP_KEY="$key" -e APP_URL=http://127.0.0.1 \
+            -e SANCTUM_STATEFUL_DOMAINS=127.0.0.1 \
+            -e SESSION_SECURE_COOKIE=false \
+            -e 'DB_URL=postgresql://postgres:test-only-password@127.0.0.1:5432/coworking_tests' \
+            coworking-check
+          python3 scripts/check_http.py http://127.0.0.1
+      - name: Collect container diagnostics
+        if: failure()
+        run: docker logs coworking-ci --tail 100
+      - name: Stop deployment container
+        if: always()
+        run: docker rm -f coworking-ci || true

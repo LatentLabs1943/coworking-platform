@@ -1,0 +1,38 @@
+"""Synthetic HTTP session checks for an empty CI deployment; no real email is sent."""
+import http.cookiejar,json,re,secrets,sys,time,urllib.error,urllib.parse,urllib.request
+base=sys.argv[1].rstrip('/')
+jar=http.cookiejar.CookieJar(); client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+origin=urllib.parse.urlsplit(base).netloc
+csrf=''
+def request(path,method='GET',data=None):
+    req=urllib.request.Request(base+path,method=method,data=json.dumps(data).encode() if data is not None else None,
+        headers={'Accept':'application/json','Content-Type':'application/json','Origin':base,'Referer':base+'/',
+                 'X-CSRF-TOKEN':csrf,'User-Agent':'CoworkingCIVerification/1.0'})
+    try:
+        with client.open(req,timeout=10) as response:return response.status,response.read().decode()
+    except urllib.error.HTTPError as error:return error.code,error.read().decode()
+for _ in range(40):
+    try:
+        status,_=request('/up')
+        if status==200:break
+    except (urllib.error.URLError,TimeoutError):pass
+    time.sleep(1)
+else:raise RuntimeError('Application did not become ready')
+status,html=request('/');assert status==200
+csrf=re.search(r'name="csrf-token" content="([^"]+)"',html).group(1)
+assert request('/app.js')[0]==200
+assert request('/api/user')[0]==401
+assert request('/api/spaces')[0]==200
+assert request('/_responsive')[0]==404
+# The first mutation without a CSRF header must fail even when a browser cookie exists.
+old=csrf;csrf='';assert request('/register','POST',{})[0]==419;csrf=old
+email='ci-'+secrets.token_hex(6)+'@example.test';password=secrets.token_urlsafe(24)
+status,body=request('/register','POST',{'name':'CI member','email':email,'password':password,'password_confirmation':password,'role':'admin'})
+assert status==201,(status,body)
+assert json.loads(body)['user']['role']=='member'
+status,html=request('/');csrf=re.search(r'name="csrf-token" content="([^"]+)"',html).group(1)
+assert request('/api/user')[0]==200
+assert request('/api/spaces','POST',{})[0]==403
+assert request('/logout','POST',{})[0]==204
+assert request('/api/user')[0]==401
+print('PASS: Apache routing, assets, CSRF, registration, member permissions, session and logout.')
