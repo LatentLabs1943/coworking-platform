@@ -15,7 +15,7 @@ class Presenter
     {
         return ['pid'=>$space->pid,'name'=>$space->name,'location'=>$space->location,'description'=>$space->description,
             'status'=>$space->status->value,'opening_hours'=>$space->opening_hours??[], 'email'=>$space->email,
-            'phone'=>$space->phone,'website'=>$space->website,'can_manage'=>Access::manages($user,$space),
+            'phone'=>$space->phone,'website'=>$space->website,'can_manage'=>Access::manages($user,$space), 'manager_pid'=>Access::admin($user)?$space->manager->pid:null,
             'amenities'=>$space->amenities->map(fn($i)=>['pid'=>$i->pid,'name'=>$i->name])->all(),
             'resources'=>$space->desks->concat($space->meeting_rooms)->map(fn($a)=>self::asset($a))->values()->all()];
     }

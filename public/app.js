@@ -7,6 +7,7 @@ async function navigate(view) {
     state.currentView=view;
     for(const name of ['explore','bookings','manage']) $('#'+name+'-view').hidden=name!==view;
     document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+    if(view==='explore') await catalog();
     if(view==='bookings') await bookings();
     if(view==='manage') await studio();
     $('#main').focus({preventScroll:true});
