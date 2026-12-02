@@ -1,0 +1,31 @@
+# Free deployment
+
+Use a Render **Free** Docker web service and a dedicated Neon **Free** PostgreSQL project. Keep both accounts card-free; do not select trials, paid plans or upgrades. Render’s free instance and build quotas are shared with other services; sleeping/cold starts and quota suspensions are expected. Neon’s Free quota also applies.
+
+1. Create a dedicated empty Neon project in Frankfurt. The connection role needs access only to this project/database, including schema migrations. Use its direct PostgreSQL connection with SSL; do not share the URL in chat, commit it, or paste it into a terminal command.
+2. Publish the reviewed implementation branch, then create a Render Free Docker service from it in Frankfurt. Supply secrets through Render’s Environment page. Do not publish a broken placeholder or claim deployment before the health check succeeds.
+3. Configure these environment variables:
+
+| Variable | Value |
+| --- | --- |
+| APP_ENV | production |
+| APP_DEBUG | false |
+| APP_URL | The service’s HTTPS URL |
+| APP_KEY | A persistent generated Laravel encryption key (keep private) |
+| SANCTUM_STATEFUL_DOMAINS | The service hostname, without protocol |
+| SESSION_SECURE_COOKIE | true |
+| SESSION_COOKIE | coworking_session |
+| DB_CONNECTION | pgsql |
+| DB_URL | Dedicated Neon PostgreSQL URL with sslmode=require |
+| LOG_CHANNEL | stderr |
+| SESSION_DRIVER | database |
+| CACHE_STORE | database |
+| MAIL_MAILER | Configure SMTP for recovery delivery; do not promise delivery with log mode |
+
+The image intentionally fails startup without APP_KEY, APP_URL or DB_URL. Startup runs additive migrations, caches configuration/views and execs Apache. Free Render does not offer the paid pre-deploy hook; migrations must therefore remain backward compatible. Health path: `/up`. Do not seed demo accounts in production. Provision the first real administrator through a secure operator terminal using the Artisan command, then add spaces and assign managers from the UI.
+
+For a deployment without a remote shell, use a one-time **local operator** invocation of the same Artisan command with a dedicated, temporary untracked environment file pointing to the deployment database. Do not pass credentials as arguments; remove that local file when provisioning is complete. Keep APP_KEY consistent with the service. Do not expose an administrator bootstrap endpoint.
+
+4. Verify `/up`, catalog responses, secure session cookies and login. Create a synthetic reservation through a dedicated test member, verify its persistence after a restart, then cancel it. Confirm unauthorized management requests are rejected. Configure real email delivery before relying on password recovery.
+
+Current provider references: [Render Free](https://render.com/docs/free), [Neon Free](https://neon.com/pricing). Render local files are ephemeral and its Free Postgres expires after 30 days; the external database avoids that expiry. This is a free demonstration deployment, subject to provider quotas and cold starts.

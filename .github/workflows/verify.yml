@@ -1,0 +1,44 @@
+name: Verify coworking platform
+on:
+  push:
+    branches: [main, feat/complete-coworking-platform]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: coworking_tests
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, pdo_pgsql
+          coverage: none
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test --compact
+      - run: python3 scripts/check_concurrency.py
+      - name: Run application checks on PostgreSQL
+        run: php artisan test --compact
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: coworking_tests
+          DB_USERNAME: postgres
+          DB_PASSWORD: test-only-password
+      - run: composer audit --locked
+      - name: Check JavaScript syntax
+        run: for file in public/*.js; do node --check "$file"; done
+      - run: docker build -t coworking-check .
