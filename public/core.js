@@ -20,6 +20,7 @@ export async function api(path, method='GET', data) {
 let noticeTimer;
 export function notice(message) { $('#notice').textContent=message; clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>$('#notice').textContent='',7000); }
 export function modal(title,html,kicker='COWORKING') {
+    $('#modal-content').onclick=null;
     $('#modal-kicker').textContent=kicker;
     $('#modal-content').innerHTML=`<h2 id="modal-title">${esc(title)}</h2>${html}`;
     $('#modal-error').textContent='';

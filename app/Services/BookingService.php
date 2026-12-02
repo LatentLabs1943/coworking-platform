@@ -15,10 +15,13 @@ class BookingService
     {
         $asset = $this->availability->asset($input['type'], $input['resource_pid']);
         Access::view($user, $asset->space);
-        $hash = hash('sha256', json_encode(array_intersect_key($input, array_flip(['type', 'resource_pid', 'start_datetime', 'end_datetime', 'notes']))));
+        $canonical = array_intersect_key($input, array_flip(['type', 'resource_pid', 'start_datetime', 'end_datetime', 'notes']));
+        ksort($canonical);
+        $hash = hash('sha256', json_encode($canonical));
         return DB::transaction(function () use ($user, $input, $asset, $hash) {
             // First statement takes a write lock, including SQLite where FOR UPDATE
             // is ignored. Every reservation/cancellation and resource edit uses it.
+            DB::table('users')->where('id', $user->id)->update(['name' => DB::raw('name')]);
             DB::table($asset->getTable())->where('id', $asset->id)->update(['name' => DB::raw('name')]);
             $asset->refresh()->load('space');
             $old = $user->bookings()->where('request_key', $input['request_key'])->first();

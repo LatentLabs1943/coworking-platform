@@ -11,6 +11,8 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             $table->string('role')->default('member')->index();
         });
+        // Existing space owners retain their management capability.
+        \Illuminate\Support\Facades\DB::table('users')->whereIn('id', \Illuminate\Support\Facades\DB::table('spaces')->select('manager_id'))->update(['role' => 'space_manager']);
         Schema::table('bookings', function (Blueprint $table) {
             $table->string('request_key', 80)->nullable();
             $table->string('payload_hash', 64)->nullable();

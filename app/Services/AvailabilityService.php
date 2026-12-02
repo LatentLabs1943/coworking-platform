@@ -59,9 +59,10 @@ class AvailabilityService
             throw ValidationException::withMessages(['availability' => 'This resource is unavailable during these hours. Check opening windows and maintenance status.']);
         }
         // Decimal DB strings become integer cents, never client-supplied totals.
-        $hourlyCents = (int) round((float) $asset->hourly_rate * 100);
+        $parts = explode('.', (string) $asset->hourly_rate);
+        $hourlyCents = ((int) $parts[0]) * 100 + (int) str_pad($parts[1] ?? '', 2, '0');
         $minutes = (int) $start->diffInMinutes($end);
-        $cents = (int) round($hourlyCents * $minutes / 60, 0, PHP_ROUND_HALF_UP);
+        $cents = intdiv($hourlyCents * $minutes + 30, 60);
         return ['currency' => 'ETB', 'minutes' => $minutes, 'hourly_rate' => number_format($hourlyCents / 100, 2, '.', ''), 'total_amount' => number_format($cents / 100, 2, '.', '')];
     }
 
