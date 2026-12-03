@@ -4,6 +4,8 @@
 !/.env.example
 vendor
 node_modules
+frontend/node_modules
+public/spa
 database/*.sqlite*
 storage/logs/*
 storage/framework/cache/data/*
