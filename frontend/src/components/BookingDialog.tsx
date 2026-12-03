@@ -59,7 +59,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
         </div><ErrorMessage message={quoteError || task.error} />
         <p className="helper">{demo ? 'Demonstration only: no real workspace access or payments. Future reservations can be cancelled from your reservations.' : 'No online payment is collected. Pay the space directly. Future reservations can be cancelled from your reservations.'}</p>
         <button className="button button-dark" disabled={!ready || task.busy}>{task.busy ? 'Reserving…' : 'Confirm reservation'}</button>
-      </form></> : <PassBooking onBusy={setPassBusy} key={basis} resource={resource} basis={basis} demo={demo} onHistory={onHistory} />}
+      </form></> : <PassBooking initialDate={date} onDateChange={day => { setDate(day); setStart(''); }} onBusy={setPassBusy} key={basis} resource={resource} basis={basis} demo={demo} onHistory={onHistory} />}
     </>}
   </Dialog>;
 }

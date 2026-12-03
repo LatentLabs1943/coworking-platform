@@ -4,8 +4,8 @@ import type { Booking, PassQuote, Resource } from '../types';
 import { dateLabel, eatDate, money } from '../utils';
 import { ErrorMessage, useTask } from './common';
 
-export function PassBooking({ resource, basis, demo, onHistory, onBusy }: { resource: Resource; basis: 'day' | 'month'; demo: boolean; onHistory: () => void; onBusy?: (busy: boolean) => void }) {
-  const [date, setDate] = useState(eatDate), [notes, setNotes] = useState(''), [quote, setQuote] = useState<{ key: string; value: PassQuote } | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [booked, setBooked] = useState<Booking | null>(null);
+export function PassBooking({ resource, basis, demo, onHistory, onBusy, initialDate, onDateChange }: { resource: Resource; basis: 'day' | 'month'; demo: boolean; onHistory: () => void; onBusy?: (busy: boolean) => void; initialDate?: string; onDateChange?: (date: string) => void }) {
+  const [date, setDate] = useState(initialDate || eatDate), [notes, setNotes] = useState(''), [quote, setQuote] = useState<{ key: string; value: PassQuote } | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [booked, setBooked] = useState<Booking | null>(null);
   const task = useTask(), request = useRef({ payload: '', key: '' });
   useEffect(() => { onBusy?.(task.busy); }, [task.busy, onBusy]);
   const payload = { type: 'desk', resource_pid: resource.pid, rate_basis: basis, date }, key = JSON.stringify(payload);
@@ -28,7 +28,7 @@ export function PassBooking({ resource, basis, demo, onHistory, onBusy }: { reso
     });
   }}>
     <p className="helper">{basis === 'day' ? 'Reserve this desk from its first opening to its last closing on one date, including breaks.' : 'Reserve this desk exclusively for one month from the chosen date; month-end renewals are clamped to the last calendar day.'} Access is limited to the space’s opening windows. Closed days and breaks do not provide access. Choose a date whose first opening is still in the future.</p>
-    <label>Pass start date<input type="date" value={date} min={eatDate()} required disabled={task.busy} onChange={event => { setDate(event.target.value); task.setError(''); }} /></label>
+    <label>Pass start date<input type="date" value={date} min={eatDate()} required disabled={task.busy} onChange={event => { setDate(event.target.value); onDateChange?.(event.target.value); task.setError(''); }} /></label>
     <label>Note for the studio (optional)<textarea value={notes} disabled={task.busy} maxLength={1000} onChange={event => setNotes(event.target.value)} /></label>
     {loading && <p role="status">Checking your pass…</p>}{ready && quote && <div className="rounded-lg bg-lilac p-5"><strong className="text-2xl">{money(quote.value.total_amount)} ETB</strong><p className="helper mt-2">{dateLabel(quote.value.start_datetime)} {quote.value.start_datetime.slice(11)} – {dateLabel(quote.value.end_datetime)} {quote.value.end_datetime.slice(11)} EAT</p>{quote.value.renewal_date && <p className="helper">Period ends before {quote.value.renewal_date}. No automatic renewal.</p>}</div>}
     <ErrorMessage message={error || task.error} /><p className="helper">{demo ? 'Portfolio demonstration only. No real workspace access or payment.' : 'No online charge. Arrange payment directly with the space.'}</p>
