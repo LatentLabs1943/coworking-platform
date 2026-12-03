@@ -1,7 +1,7 @@
 name: Verify coworking platform
 on:
   push:
-    branches: [main, feat/complete-coworking-platform, feat/react-frontend]
+    branches: [main, feat/complete-coworking-platform, feat/react-frontend, feat/coworking-operations]
   pull_request:
 permissions:
   contents: read
