@@ -19,3 +19,14 @@ with tempfile.TemporaryDirectory(prefix='coworking-race-') as directory:
         results.append(json.loads(out)['status'])
     assert sorted(results)==[201,409],results
     print('PASS: two independent writers produced one reservation and one conflict.')
+
+    go=str(time.time()+2)
+    children=[subprocess.Popen(['php','scripts/race-maintenance.php',action,go],cwd=root,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+              for action in ['booking','maintenance']]
+    results=[]
+    for child in children:
+        out,err=child.communicate(timeout=30)
+        if child.returncode: raise RuntimeError(err or out)
+        results.append(json.loads(out)['status'])
+    assert sorted(results)==[201,409],results
+    print('PASS: simultaneous maintenance and reservation produced one winner and one conflict.')
