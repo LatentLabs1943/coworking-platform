@@ -1,6 +1,6 @@
 # React frontend migration
 
-Keep the current violet/lime identity, typography, original SVG floor plans, responsive layouts and native accessible dialogs. Convert every member, manager and administrator flow to typed React components in frontend/. Laravel retains the existing booking engine, data, authorization and authentication endpoints.
+Keep the current violet/lime identity, typography, original SVG floor plans, responsive layouts and native accessible dialogs. Convert every member, manager and administrator flow to typed React components in frontend/, styled with Tailwind CSS utilities and shared Tailwind component primitives. Laravel retains the existing booking engine, data, authorization and authentication endpoints.
 
 A static Vite build is served from Laravel on the same origin. A private, uncacheable session bootstrap endpoint supplies the CSRF token, signed-in user and public UI configuration. No secret or database credential is embedded in the frontend. Login/register/logout refresh bootstrap state and rotate the client token as needed.
 
