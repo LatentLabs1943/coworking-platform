@@ -1,0 +1,10 @@
+# Remaining operations features
+
+Continue the previously identified gaps after the React/TypeScript/Tailwind migration. Preserve the violet/lime design, existing reservations, same-origin sessions, scoped authorization and free hosting. The owner chose to keep fictional demo spaces and will create a Brevo Free account with a verified sender; no key belongs in chat or Git.
+
+- Add a seven-day availability overview and scheduled resource maintenance. Maintenance uses the same resource lock as reservations, rejects overlaps with existing reservations, and never reveals private maintenance notes to members.
+- Enable optional desk day/month rates. A day pass occupies the desk from the first opening to the last closing that date, including breaks; access is only during opening windows. A monthly pass occupies the desk from the selected date's first opening to the final open date before the same calendar date next month (clamped at month end). Closed dates give no access. Passes cannot start in the past or overlap maintenance/reservations. Existing bookings remain hourly; stored totals and basis remain unchanged after rates change.
+- Add administrator account creation and role management with current-password confirmation, server authorization, self-demotion protection, and refusal to demote a manager who still owns spaces. Do not create real privileged accounts as a test.
+- Add Brevo HTTPS mail delivery for password reset and booking confirmation/cancellation. Keep a transactional outbox so delivery failure never undoes a reservation; show truthful delivery state and offer bounded operator retries. No paid background worker is required. Do not enable or send external email until private credentials and sender setup are complete.
+
+Validate pricing boundaries, maintenance/booking concurrency, member/manager privacy, administrator access, email failure behavior, React workflows, PostgreSQL/Docker and measured browser layouts. Publish small commits with the locally configured author. These changes are direct coworking work and do not advance the daily-project automation quota or continuation gate.
