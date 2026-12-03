@@ -1,7 +1,7 @@
 name: Verify coworking platform
 on:
   push:
-    branches: [main, feat/complete-coworking-platform]
+    branches: [main, feat/complete-coworking-platform, feat/react-frontend]
   pull_request:
 permissions:
   contents: read
@@ -25,6 +25,15 @@ jobs:
           php-version: '8.4'
           extensions: mbstring, intl, pdo_sqlite, pdo_pgsql
           coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build && npm test
+        working-directory: frontend
       - run: composer install --prefer-dist --no-progress --no-interaction
       - run: cp .env.example .env && php artisan key:generate
       - run: php artisan test --compact

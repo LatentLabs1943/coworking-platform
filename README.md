@@ -1,10 +1,10 @@
 # Coworking
 
-A Laravel coworking platform for discovering spaces in Addis Ababa, reserving desks and meeting rooms, and managing a studio’s resources and opening hours. Built on the original LatentLabs1943 application, with a complete member and manager interface.
+A React, TypeScript and Tailwind frontend with a Laravel coworking backend for discovering spaces in Addis Ababa, reserving desks and meeting rooms, and managing a studio’s resources and opening hours. Built on the original LatentLabs1943 application, with a complete member and manager interface.
 
 ## Run locally
 
-Requires PHP 8.4+, Composer 2, and the PDO SQLite, mbstring, intl, fileinfo and OpenSSL extensions. No Node build or external API keys are required. PostgreSQL is also supported.
+Requires PHP 8.4+, Composer 2, and the PDO SQLite, mbstring, intl, fileinfo and OpenSSL extensions. Node.js 22+ is required to build the React frontend. No external API keys are required. PostgreSQL is also supported.
 
 ```sh
 composer install
@@ -12,10 +12,14 @@ cp .env.example .env
 php artisan key:generate
 # Create an empty database/database.sqlite file before migrating.
 php artisan migrate --seed
+cd frontend
+npm ci
+npm run build
+cd ..
 composer dev
 ```
 
-Open http://127.0.0.1:4190. On PowerShell use `Copy-Item` and `New-Item -ItemType File database/database.sqlite` for the file setup. The checked-in development router works on Windows and Linux.
+Open http://127.0.0.1:4190. On PowerShell use `Copy-Item` and `New-Item -ItemType File database/database.sqlite` for the file setup. The checked-in development router works on Windows and Linux. To use hot reload, keep Laravel running and run `npm run dev` inside `frontend/`, then open http://127.0.0.1:5173/spa/. Vite proxies API and session requests to Laravel on port 4190. Production serves the compiled frontend and Laravel on one origin.
 
 The local-only demo seeder creates two fictional spaces, four desks, four meeting rooms, shared amenities/equipment, and these test accounts:
 
@@ -63,7 +67,7 @@ Bookings retain the existing Eloquent polymorphic bookable relationship. API res
 
 ## API
 
-Same-origin browser sessions use `/login`, `/register`, `/logout`, `/forgot-password`, `/reset-password` with web CSRF protection. The old token-issuing `/api/login` and `/api/register` routes are intentionally replaced with the session routes. Set APP_URL and SANCTUM_STATEFUL_DOMAINS to the actual origin, including the local development port.
+GET `/bootstrap` provides a private, uncacheable CSRF token, current user and public configuration; the static React shell contains no session data. Same-origin browser sessions use `/login`, `/register`, `/logout`, `/forgot-password`, `/reset-password` with web CSRF protection. The old token-issuing `/api/login` and `/api/register` routes are intentionally replaced with the session routes. Set APP_URL and SANCTUM_STATEFUL_DOMAINS to the actual origin, including the local development port.
 
 - GET `/api/spaces?search=&type=desk|meeting_room&capacity=4&page=1`
 - GET `/api/spaces/{pid}` and `/api/availability?type=desk&resource_pid={pid}&date=YYYY-MM-DD`
@@ -76,20 +80,24 @@ Collections are paginated (spaces 12, reservations/resources 20). Managers only 
 ## Verification
 
 ```sh
+cd frontend
+npm run build
+npm test
+cd ..
 php artisan test --compact
 python scripts/check_concurrency.py
 composer audit --locked
 ```
 
-The concurrency script creates and removes an isolated temporary SQLite database and races independent PHP processes as different members. It never uses your application database. CI checks the application on SQLite and PostgreSQL, runs the concurrency exercise, audits dependencies, checks JS syntax and builds the deployment image.
+The concurrency script creates and removes an isolated temporary SQLite database and races independent PHP processes as different members. It never uses your application database. CI checks the application on SQLite and PostgreSQL, runs the concurrency exercise, audits dependencies, runs typed React interaction tests, compiles Tailwind and Vite, and builds and exercises the multi-stage deployment image.
 
 For browser checks, run the server and open `/_responsive` in local/testing. Its same-origin iframe provides measured 390px and 1440px viewports. The route is unavailable in production. Verify member sign-in, quote/confirmation/history/cancellation, manager hours/resources, and keyboard dialog controls.
 
 ## Deploy without paid services
 
-The Docker image runs PHP 8.4 and Apache with the public/ document root. It supports a persistent external PostgreSQL database. Do not use local SQLite on ephemeral hosting: it would lose reservations on restart. See [deployment instructions](docs/deployment.md).
+The Docker image builds React/Tailwind with Node 22, then runs PHP 8.4 and Apache with the public/ document root. It supports a persistent external PostgreSQL database. Do not use local SQLite on ephemeral hosting: it would lose reservations on restart. See [deployment instructions](docs/deployment.md).
 
-The upgrade migration is additive and gives existing space owners the space_manager role. Back up an existing database before `php artisan migrate --force`; do not run migrate:fresh on real data. Existing pivot duplicates must be resolved before the migration adds unique pair constraints. No real deployment database has been changed by this branch.
+The upgrade migration is additive and gives existing space owners the space_manager role. Back up an existing database before `php artisan migrate --force`; do not run migrate:fresh on real data. Existing pivot duplicates must be resolved before the migration adds unique pair constraints. The React migration requires no database schema changes and preserves existing records.
 
 ## Scope
 

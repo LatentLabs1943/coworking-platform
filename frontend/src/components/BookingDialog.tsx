@@ -1,0 +1,60 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { aborted, api, errorMessage } from '../api';
+import type { Availability, Booking, Quote, Resource } from '../types';
+import { dateLabel, eatDate, interval, money } from '../utils';
+import { Dialog, ErrorMessage, useTask } from './common';
+
+export function BookingDialog({ resource, demo, onClose, onHistory }: { resource: Resource; demo: boolean; onClose: () => void; onHistory: () => void }) {
+  const [date, setDate] = useState(eatDate), [start, setStart] = useState(''), [duration, setDuration] = useState(60), [notes, setNotes] = useState('');
+  const [availability, setAvailability] = useState<Availability | null>(null), [slotsLoading, setSlotsLoading] = useState(true), [slotsError, setSlotsError] = useState('');
+  const [quote, setQuote] = useState<{ key: string; data: Quote } | null>(null), [quoteError, setQuoteError] = useState(''), [quoteLoading, setQuoteLoading] = useState(false);
+  const [booked, setBooked] = useState<Booking | null>(null), task = useTask();
+  const request = useRef({ payload: '', key: '' });
+  const payload = useMemo(() => start && start.startsWith(date + 'T') ? interval(resource, start, duration) : null, [resource, date, start, duration]);
+  const payloadKey = JSON.stringify(payload);
+  useEffect(() => {
+    const controller = new AbortController(); setSlotsLoading(true); setAvailability(null); setSlotsError('');
+    void api<Availability>('/api/availability?' + new URLSearchParams({ type: resource.type, resource_pid: resource.pid, date }), 'GET', undefined, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setAvailability(data); })
+      .catch(e => { if (!controller.signal.aborted && !aborted(e)) setSlotsError(errorMessage(e)); })
+      .finally(() => { if (!controller.signal.aborted) setSlotsLoading(false); });
+    return () => controller.abort();
+  }, [date, resource]);
+  useEffect(() => {
+    const controller = new AbortController(); setQuote(null); setQuoteError(''); setQuoteLoading(Boolean(payload));
+    if (payload) void api<Quote>('/api/quote', 'POST', payload, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setQuote({ key: payloadKey, data }); })
+      .catch(e => { if (!controller.signal.aborted && !aborted(e)) setQuoteError(errorMessage(e)); })
+      .finally(() => { if (!controller.signal.aborted) setQuoteLoading(false); });
+    return () => controller.abort();
+  }, [payload, payloadKey]);
+  const ready = Boolean(payload && quote && quote.key === payloadKey && !quoteLoading && !slotsLoading);
+  return <Dialog title={booked ? 'Your workday is booked.' : resource.name} kicker={booked ? 'YOU’RE ALL SET' : 'MAKE IT YOURS'} onClose={onClose}>
+    {booked ? <><p className="dialog-description">{booked.resource.name} at {booked.resource.space_name}</p><div className="panel"><p className="mb-3"><strong>{dateLabel(booked.start_datetime)}</strong> · {booked.start_datetime.slice(11)}–{booked.end_datetime.slice(11)} EAT</p><p className="mb-3">{money(booked.total_amount)} ETB · {booked.status}</p><p className="helper">Reference: {booked.booking_reference}</p></div><button className="button button-dark" onClick={onHistory}>View my reservations</button></> : <>
+      <p className="dialog-description">{resource.space_name} · {resource.capacity === 1 ? 'Desk' : `${resource.capacity} people`} · {money(resource.hourly_rate)} ETB/hour<br />All dates and times are in Addis Ababa (EAT, UTC+3).</p>
+      {!!resource.equipment.length && <div className="tags">{resource.equipment.map(e => <span className="tag" key={e.pid}>{e.name}</span>)}</div>}
+      <form id="booking-form" className="form-stack" onSubmit={event => {
+        event.preventDefault(); if (!ready || !payload) return;
+        void task.run(async () => {
+          const data = { ...payload, notes };
+          const snapshot = JSON.stringify(data);
+          if (request.current.payload !== snapshot) request.current = { payload: snapshot, key: crypto.randomUUID() };
+          const result = await api<Booking>('/api/bookings', 'POST', { ...data, request_key: request.current.key });
+          setBooked(result);
+        });
+      }}>
+        <label>Your workday<input type="date" name="date" value={date} min={eatDate()} required disabled={task.busy} onChange={e => { setDate(e.target.value); setStart(''); task.setError(''); }} /></label>
+        <div><span className="helper" id="slot-help">Choose a start time. Crossed-out times are reserved.</span><div className="my-4 mb-6 grid grid-cols-4 gap-2 sm:grid-cols-5" aria-describedby="slot-help" aria-live="polite" aria-busy={slotsLoading}>
+          {slotsLoading ? <span className="helper col-span-full">Loading availability…</span> : !availability?.slots.length ? <span className="helper col-span-full">No opening hours remain on this date. Try another day.</span> : availability.slots.map(slot => <button type="button" key={slot.start} className={`rounded-md border px-[5px] py-[11px] text-sm disabled:bg-lilac disabled:line-through ${start === slot.start ? 'border-ink bg-lime' : 'border-line bg-white'}`} aria-label={`${slot.start.slice(11)} ${slot.available ? 'available' : 'reserved'}`} aria-pressed={start === slot.start} disabled={!slot.available || task.busy} onClick={() => { setStart(slot.start); task.setError(''); }}>{slot.start.slice(11)}</button>)}
+        </div><ErrorMessage message={slotsError} /></div>
+        <div className="row"><label>Start time<select name="start" value={start} required disabled={slotsLoading || task.busy} onChange={e => { setStart(e.target.value); task.setError(''); }}><option value="">Choose a start</option>{availability?.slots.filter(s => s.available).map(s => <option value={s.start} key={s.start}>{s.start.slice(11)}</option>)}</select></label><label>Duration<select name="duration" value={duration} disabled={task.busy} onChange={e => { setDuration(Number(e.target.value)); task.setError(''); }}>{Array.from({ length: 16 }, (_, i) => <option value={(i + 1) * 30} key={i}>{(i + 1) * 30} minutes</option>)}</select></label></div>
+        <label>Note for the studio (optional)<textarea name="notes" maxLength={1000} placeholder="Anything we should know?" value={notes} disabled={task.busy} onChange={e => setNotes(e.target.value)} /></label>
+        <div className="mt-4 flex items-center justify-between gap-[15px] rounded-[9px] bg-lilac p-5" aria-live="polite">
+          {ready && quote && payload ? <><span>{quote.data.minutes} minutes<br /><small>{payload.start_datetime.slice(11)}–{payload.end_datetime.slice(11)} EAT</small></span><strong className="text-[28px] font-medium tracking-[-.03em]">{money(quote.data.total_amount)} <small>ETB</small></strong></> : <span>{quoteLoading ? 'Checking your total…' : quoteError ? 'That duration is unavailable. Try a shorter stay or a different start time.' : 'Choose a start time to see your total.'}</span>}
+        </div><ErrorMessage message={quoteError || task.error} />
+        <p className="helper">{demo ? 'Demonstration only: no real workspace access or payments. Future reservations can be cancelled from your reservations.' : 'No online payment is collected. Pay the space directly. Future reservations can be cancelled from your reservations.'}</p>
+        <button className="button button-dark" disabled={!ready || task.busy}>{task.busy ? 'Reserving…' : 'Confirm reservation'}</button>
+      </form>
+    </>}
+  </Dialog>;
+}

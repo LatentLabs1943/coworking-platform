@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react';
+import { aborted, api, errorMessage } from '../api';
+import type { Booking, Page, User } from '../types';
+import { dateLabel, money } from '../utils';
+import { Dialog, ErrorMessage, Pagination, useTask } from './common';
+
+export function Reservations({ user, spacePid, revision, onLogin, onCancel }: { user: User | null; spacePid?: string; revision: number; onLogin: () => void; onCancel: (booking: Booking) => void }) {
+  const [page, setPage] = useState(1), [result, setResult] = useState<Page<Booking> | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController(); setBusy(true); setError('');
+    void api<Page<Booking>>('/api/bookings?' + new URLSearchParams({ page: String(page), ...(spacePid ? { space_pid: spacePid } : {}) }), 'GET', undefined, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setResult(data); })
+      .catch(e => { if (!controller.signal.aborted && !aborted(e)) setError(errorMessage(e)); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [user, spacePid, page, revision]);
+  if (!user) return <div className="empty"><h3>Your next workday is waiting.</h3><p>Sign in to see and manage your reservations.</p><button className="button button-dark" onClick={onLogin}>Sign in</button></div>;
+  return <div aria-busy={busy}><ErrorMessage message={error} />{busy && !result && <p role="status">Loading reservations…</p>}
+    {result?.data.map(b => <article key={b.pid} className="mb-4 flex flex-wrap items-center gap-3 rounded-[10px] border border-line border-l-4 border-l-purple bg-white p-[19px] sm:flex-nowrap sm:gap-[25px] sm:p-6">
+      <div className="basis-full sm:flex-1 sm:basis-0"><h3 className="mb-2">{b.resource.name}</h3><p className="mb-1.5">{b.resource.space_name} · {dateLabel(b.start_datetime)}</p><p className="mb-1.5">{b.start_datetime.slice(11)}–{b.end_datetime.slice(11)} EAT · {money(b.total_amount)} ETB</p><span className="helper">{b.booking_reference}</span>{b.notes && <p className="helper">{b.notes}</p>}</div><span className="status">{b.status}</span>{b.can_cancel && <button className="button ml-auto" disabled={busy} onClick={() => onCancel(b)}>Cancel reservation</button>}
+    </article>)}
+    {!busy && !error && result && !result.data.length && <div className="empty"><h3>No reservations yet.</h3><p>{spacePid ? 'Reservations for this space will appear here.' : 'Find a space and make room for your next good workday.'}</p></div>}
+    {result && <Pagination page={result.current_page} last={result.last_page} onPage={setPage} busy={busy} />}
+  </div>;
+}
+export function CancelDialog({ booking, onClose, onSaved }: { booking: Booking; onClose: () => void; onSaved: () => void }) {
+  const task = useTask();
+  return <Dialog title="Cancel this reservation?" onClose={onClose}><p className="dialog-description">Your reserved time will be available to other members. The reservation remains in your history.</p><div className="form-actions"><button className="button" disabled={task.busy} onClick={onClose}>Keep reservation</button><button className="button button-dark" disabled={task.busy} onClick={() => void task.run(async () => { await api(`/api/bookings/${booking.pid}/cancel`, 'POST', {}); onSaved(); })}>{task.busy ? 'Cancelling…' : 'Yes, cancel reservation'}</button></div><ErrorMessage message={task.error} /></Dialog>;
+}

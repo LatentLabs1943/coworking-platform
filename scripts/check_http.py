@@ -19,8 +19,10 @@ for _ in range(40):
     time.sleep(1)
 else:raise RuntimeError('Application did not become ready')
 status,html=request('/');assert status==200
-csrf=re.search(r'name="csrf-token" content="([^"]+)"',html).group(1)
-assert request('/app.js')[0]==200
+asset=re.search(r'src="(/spa/assets/[^"]+\.js)"',html).group(1)
+assert request(asset)[0]==200
+status,body=request('/bootstrap');assert status==200
+csrf=json.loads(body)['csrf_token'];assert json.loads(body)['user'] is None
 assert request('/api/user')[0]==401
 assert request('/api/spaces')[0]==200
 assert request('/_responsive')[0]==404
@@ -30,7 +32,7 @@ email='ci-'+secrets.token_hex(6)+'@example.test';password=secrets.token_urlsafe(
 status,body=request('/register','POST',{'name':'CI member','email':email,'password':password,'password_confirmation':password,'role':'admin'})
 assert status==201,(status,body)
 assert json.loads(body)['user']['role']=='member'
-status,html=request('/');csrf=re.search(r'name="csrf-token" content="([^"]+)"',html).group(1)
+status,body=request('/bootstrap');csrf=json.loads(body)['csrf_token'];assert json.loads(body)['user']['role']=='member'
 assert request('/api/user')[0]==200
 assert request('/api/spaces','POST',{})[0]==403
 assert request('/logout','POST',{})[0]==204

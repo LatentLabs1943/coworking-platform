@@ -1,0 +1,65 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'DM Sans', sans-serif;
+  --font-display: 'Space Grotesk', sans-serif;
+  --color-ink: #242033;
+  --color-muted: #686477;
+  --color-purple: #7560b7;
+  --color-lilac: #f2f0f9;
+  --color-lime: #d9e674;
+  --color-line: #dedce6;
+  --color-page: #fbfbfd;
+  --animate-arrive: arrive .45s ease both;
+  @keyframes arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+}
+
+@layer base {
+  body { @apply m-0 bg-page font-sans text-ink; }
+  button, a { @apply touch-manipulation; }
+  button { @apply cursor-pointer; }
+  button:disabled { @apply cursor-not-allowed opacity-50; }
+  :where(button, a, input, select, textarea):focus-visible { @apply outline-3 outline-offset-3 outline-[#9178e1]; }
+  h1, h2, h3, h4 { @apply font-display; }
+  h2 { @apply mb-3 text-[30px] leading-tight font-medium tracking-[-.035em]; }
+  h3 { @apply mb-4 text-xl leading-tight tracking-[-.02em]; }
+  label { @apply flex min-w-0 flex-col gap-[7px] text-sm font-semibold; }
+  input, select, textarea { @apply w-full min-w-0 rounded-md border border-line bg-white px-3 py-[11px] text-base font-normal; }
+  textarea { @apply min-h-[90px] resize-y; }
+  select { @apply appearance-none pr-[30px] bg-no-repeat; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m4 5 3 3 3-3' fill='none' stroke='%23242033'/%3E%3C/svg%3E"); background-position: right 9px center; }
+}
+
+@layer components {
+  .button { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink bg-white px-[19px] py-3 text-sm font-bold no-underline motion-safe:transition motion-safe:hover:-translate-y-px disabled:transform-none; }
+  .button-dark { @apply bg-ink text-white; }
+  .button-lime { @apply bg-lime; }
+  .text-button { @apply border-0 bg-transparent p-2.5 text-sm underline underline-offset-4; }
+  .icon-button { @apply h-9 w-9 shrink-0 rounded-full border border-line bg-white; }
+  .eyebrow { @apply mb-3.5 text-xs font-bold tracking-[.13em]; }
+  .helper { @apply text-sm leading-relaxed text-muted; }
+  .muted { @apply text-sm text-muted; }
+  .form-error { @apply mt-3 text-sm leading-relaxed text-[#a22b43] empty:hidden; }
+  .panel { @apply mb-5 rounded-xl border border-line bg-white p-[19px] sm:p-6; }
+  .row { @apply flex flex-wrap gap-3.5 sm:flex-nowrap; }
+  .row > * { @apply min-w-0 flex-1 basis-full sm:basis-0; }
+  .form-stack { @apply flex flex-col gap-[17px]; }
+  .form-actions { @apply mt-2.5 flex flex-wrap justify-end gap-3; }
+  .resource-row { @apply flex items-center gap-2.5 border-t border-line py-3.5 sm:gap-4; }
+  .resource-row h4 { @apply mb-[5px] text-base font-semibold; }
+  .resource-row small { @apply text-xs text-muted sm:text-[13px]; }
+  .resource-row .button { @apply px-[11px] py-2.5 text-sm sm:px-3.5; }
+  .price { @apply whitespace-nowrap text-sm sm:text-base; }
+  .price small { @apply block text-right text-xs; }
+  .status { @apply inline-block rounded bg-lilac px-2 py-[5px] text-[13px]; }
+  .tags { @apply mb-5 flex flex-wrap gap-2; }
+  .tag { @apply rounded bg-lilac px-2 py-[5px] text-xs; }
+  .pagination { @apply my-5 flex items-center justify-center gap-3; }
+  .empty { @apply rounded-xl border border-dashed border-line p-8 text-center sm:p-[50px]; }
+  .empty p { @apply mb-4; }
+  .section-heading { @apply mt-8 mb-6 flex items-start justify-between gap-4 sm:mt-[46px] sm:items-end; }
+  .section-heading .eyebrow { @apply mb-[9px] text-[10px] text-purple sm:text-xs; }
+  .section-heading h2 { @apply m-0 text-[27px] sm:text-[30px]; }
+  .page-title { @apply text-[37px] leading-[1.07] font-medium tracking-[-.045em] sm:text-[44px]; }
+  .dialog-description { @apply mb-6 text-base leading-relaxed text-muted; }
+}
