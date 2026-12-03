@@ -34,7 +34,7 @@ DemoSeeder refuses to run outside local/testing. Re-running it retains existing 
 ## What works
 
 - Search by space/neighborhood, desk/room and capacity; inspect opening hours and facilities.
-- Cookie session registration/sign-in/sign-out, throttled login, CSRF protection and password reset screens. No browser bearer tokens are stored. Mail delivery requires your own SMTP configuration; local mail is logged.
+- Cookie session registration/sign-in/sign-out, throttled login, CSRF protection and password reset screens. No browser bearer tokens are stored. Live delivery requires verified HTTPS email configuration; local mail is logged while delivery is disabled.
 - Availability by date, accessible start-time buttons, duration selection, server quotes, confirmation, private reservation history and cancellation.
 - Assigned managers edit space details and split opening windows, add/edit desks and rooms, set rates/capacity/equipment and take resources out of service. They can inspect and cancel future reservations in their own spaces.
 - Weekly availability summarizes the next seven days. Assigned managers schedule private maintenance windows; existing reservation conflicts are rejected rather than cancelled.
