@@ -9,7 +9,7 @@ beforeEach(function () {
     $this->member = User::where('email', 'member@example.test')->first();
     $this->manager = User::where('email', 'manager@example.test')->first();
     $this->admin = User::where('email', 'admin@example.test')->first();
-    $this->desk = Desk::first();
+    $this->desk = Desk::where('name', 'Window desk')->orderBy('id')->firstOrFail();
     $this->hour = ['type' => 'desk', 'resource_pid' => $this->desk->pid, 'start_datetime' => '2026-12-03T09:00', 'end_datetime' => '2026-12-03T10:00', 'request_key' => (string) Str::uuid()];
     $this->maintenance = ['type' => 'desk', 'resource_pid' => $this->desk->pid, 'starts_at' => '2026-12-03T09:30', 'ends_at' => '2026-12-03T10:30', 'reason' => 'Private electrical inspection'];
 });
