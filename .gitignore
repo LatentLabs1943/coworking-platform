@@ -30,3 +30,6 @@ Thumbs.db
 
 .coworking-hosting.xml
 .env.operator
+
+/frontend/node_modules
+/public/spa
