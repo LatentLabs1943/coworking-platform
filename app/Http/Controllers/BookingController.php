@@ -24,7 +24,8 @@ class BookingController extends Controller
             'start_datetime'=>'required_if:rate_basis,hourly|required_without:rate_basis|string|max:16','end_datetime'=>'required_if:rate_basis,hourly|required_without:rate_basis|string|max:16',
             'notes'=>'nullable|string|max:1000','request_key'=>'required|uuid']);
         $data['notes']=$data['notes']??null;
-        return response()->json(Presenter::booking($service->create($request->user(),$data)),201);
+        $booking=$service->create($request->user(),$data); $this->deliverMail($booking);
+        return response()->json(Presenter::booking($booking),201);
     }
     public function show(Request $request,string $pid)
     {
@@ -34,7 +35,13 @@ class BookingController extends Controller
     }
     public function cancel(Request $request,string $pid,BookingService $service)
     {
-        return response()->json(Presenter::booking($service->cancel($request->user(),Booking::where('pid',$pid)->firstOrFail())));
+        $booking=$service->cancel($request->user(),Booking::where('pid',$pid)->firstOrFail()); $this->deliverMail($booking);
+        return response()->json(Presenter::booking($booking));
+    }
+    private function deliverMail(Booking $booking): void
+    {
+        try { app(\App\Services\BookingMailDelivery::class)->forBooking($booking); }
+        catch (\Throwable) { \Illuminate\Support\Facades\Log::warning('Booking email processing unavailable; reservation remains saved.'); }
     }
     public function availability(Request $request,AvailabilityService $service)
     {

@@ -35,7 +35,7 @@ class BookingService
             [$start, $end, $quote] = $this->availability->reservation($asset, $input);
             abort_if($this->availability->maintenanceConflict($asset, $start, $end), 409, 'This resource has scheduled maintenance during these hours.');
             abort_if($this->availability->conflicts($asset, $start, $end), 409, 'Those hours were just reserved. Choose another time.');
-            return $asset->bookings()->create([
+            $booking = $asset->bookings()->create([
                 'user_id' => $user->id,
                 'booking_reference' => 'CW-'.Str::upper(Str::random(12)),
                 'start_datetime' => $start->utc(), 'end_datetime' => $end->utc(),
@@ -43,6 +43,8 @@ class BookingService
                 'notes' => $input['notes'] ?? null,
                 'request_key' => $input['request_key'], 'payload_hash' => $hash,
             ])->load('bookable.space');
+            app(BookingMailDelivery::class)->record($booking, 'confirmed');
+            return $booking;
         }, 5);
     }
 
@@ -59,6 +61,7 @@ class BookingService
             }
             abort_if($booking->start_datetime->lte(now()) || $booking->status->value === 'completed', 409, 'Only future reservations can be cancelled.');
             $booking->update(['status' => 'cancelled', 'cancelled_at' => now()]);
+            app(BookingMailDelivery::class)->record($booking, 'cancelled');
             return $booking->load('bookable.space');
         }, 5);
     }
