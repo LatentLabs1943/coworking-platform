@@ -66,6 +66,13 @@ class AvailabilityService
         return ['currency' => 'ETB', 'minutes' => $minutes, 'hourly_rate' => number_format($hourlyCents / 100, 2, '.', ''), 'total_amount' => number_format($cents / 100, 2, '.', '')];
     }
 
+    public function maintenanceConflict(Desk|MeetingRoom $asset, Date $start, Date $end): bool
+    {
+        return $asset->maintenancePeriods()->whereNull('cancelled_at')
+            ->where('starts_at', '<', $end->utc()->format('Y-m-d H:i:s'))
+            ->where('ends_at', '>', $start->utc()->format('Y-m-d H:i:s'))->exists();
+    }
+
     public function conflicts(Desk|MeetingRoom $asset, Date $start, Date $end): bool
     {
         return $asset->bookings()->whereIn('status', ['pending', 'confirmed'])
@@ -86,6 +93,9 @@ class AvailabilityService
         $bookings = $asset->bookings()->whereIn('status', ['pending', 'confirmed'])
             ->where('start_datetime', '<', $day->addDay()->utc()->format('Y-m-d H:i:s'))
             ->where('end_datetime', '>', $day->utc()->format('Y-m-d H:i:s'))->get();
+        $maintenance = $asset->maintenancePeriods()->whereNull('cancelled_at')
+            ->where('starts_at', '<', $day->addDay()->utc()->format('Y-m-d H:i:s'))
+            ->where('ends_at', '>', $day->utc()->format('Y-m-d H:i:s'))->get();
         $slots = [];
         for ($minute = 0; $minute < 1440; $minute += 30) {
             $start = $day->addMinutes($minute);
@@ -99,7 +109,8 @@ class AvailabilityService
                 continue;
             }
             $busy = $bookings->contains(fn (Booking $booking) => $booking->start_datetime->lt($end) && $booking->end_datetime->gt($start));
-            $slots[] = ['start' => $start->format('Y-m-d\TH:i'), 'end' => $end->format('Y-m-d\TH:i'), 'available' => ! $busy, 'total_amount' => $quote['total_amount']];
+            $blocked = $maintenance->contains(fn ($period) => $period->starts_at->lt($end) && $period->ends_at->gt($start));
+            $slots[] = ['start' => $start->format('Y-m-d\TH:i'), 'end' => $end->format('Y-m-d\TH:i'), 'available' => ! $busy && !$blocked, 'reason' => $blocked ? 'maintenance' : ($busy ? 'reserved' : null), 'total_amount' => $quote['total_amount']];
         }
         return ['date' => $date, 'timezone' => self::ZONE, 'currency' => 'ETB', 'slots' => $slots];
     }

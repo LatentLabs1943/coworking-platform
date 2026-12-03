@@ -31,6 +31,7 @@ class BookingService
             }
             [$start, $end] = $this->availability->interval($input);
             $quote = $this->availability->quote($asset, $start, $end);
+            abort_if($this->availability->maintenanceConflict($asset, $start, $end), 409, 'This resource has scheduled maintenance during these hours.');
             abort_if($this->availability->conflicts($asset, $start, $end), 409, 'Those hours were just reserved. Choose another time.');
             return $asset->bookings()->create([
                 'user_id' => $user->id,

@@ -42,6 +42,16 @@ class BookingController extends Controller
         Access::view($request->user(),$asset->space);
         return response()->json($service->day($asset,$data['date']));
     }
+    public function week(Request $request, AvailabilityService $service)
+    {
+        $data=$request->validate(['type'=>'required|in:desk,meeting_room','resource_pid'=>'required|string|max:64','date'=>'required|date_format:Y-m-d']);
+        $asset=$service->asset($data['type'],$data['resource_pid']); Access::view($request->user(),$asset->space);
+        $first=$service->day($asset,$data['date']);
+        $days=[$first]; $start=\Carbon\CarbonImmutable::parse($data['date'],AvailabilityService::ZONE);
+        $horizon=\Carbon\CarbonImmutable::now(AvailabilityService::ZONE)->startOfDay()->addDays(90);
+        for($i=1;$i<7 && $start->addDays($i)->lte($horizon);$i++) $days[]=$service->day($asset,$start->addDays($i)->format('Y-m-d'));
+        return response()->json(['timezone'=>AvailabilityService::ZONE,'days'=>$days]);
+    }
     public function quote(Request $request,AvailabilityService $service)
     {
         $data=$request->validate(['type'=>'required|in:desk,meeting_room','resource_pid'=>'required|string|max:64',
@@ -50,6 +60,7 @@ class BookingController extends Controller
         Access::view($request->user(),$asset->space);
         [$start,$end]=$service->interval($data);
         $quote=$service->quote($asset,$start,$end);
+        abort_if($service->maintenanceConflict($asset,$start,$end),409,'This resource has scheduled maintenance during these hours.');
         abort_if($service->conflicts($asset,$start,$end),409,'This time is already reserved.');
         return response()->json($quote);
     }
