@@ -19,3 +19,10 @@ Artisan::command('inspire', function () {
     $user->forceFill(['role'=>$role])->save();
     $this->info('Account created. Sign in through the website.');
 })->purpose('Provision a member, assigned manager or administrator through an operator-only terminal');
+
+Artisan::command('coworking:retry-mail {--limit=20}', function () {
+    if (!\App\Services\BookingMailDelivery::enabled()) { $this->error('Configure the verified HTTPS email sender first.'); return 1; }
+    $items=\App\Models\BookingMail::whereIn('status',['pending','failed'])->orderBy('id')->limit(max(1,min(100,(int)$this->option('limit'))))->get();
+    foreach($items as $item) app(\App\Services\BookingMailDelivery::class)->deliver($item->id);
+    $this->info('Processed '.$items->count().' outbox entries. Inspect the administrator delivery panel for provider acceptance.');
+})->purpose('Retry a bounded batch of unsent booking notifications with the configured provider');

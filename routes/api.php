@@ -25,6 +25,8 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::get('/maintenance',[\App\Http\Controllers\MaintenanceController::class,'index']);
     Route::post('/maintenance',[\App\Http\Controllers\MaintenanceController::class,'store'])->middleware('throttle:30,1');
     Route::post('/maintenance/{pid}/cancel',[\App\Http\Controllers\MaintenanceController::class,'cancel']);
+    Route::get('/admin/booking-mail',[\App\Http\Controllers\BookingMailController::class,'index']);
+    Route::post('/admin/booking-mail/{pid}/retry',[\App\Http\Controllers\BookingMailController::class,'retry'])->middleware('throttle:10,1');
     Route::get('/admin/users',[\App\Http\Controllers\AccountController::class,'index']);
     Route::post('/admin/users',[\App\Http\Controllers\AccountController::class,'store'])->middleware('throttle:10,1');
     Route::patch('/admin/users/{pid}',[\App\Http\Controllers\AccountController::class,'update'])->middleware('throttle:10,1');
