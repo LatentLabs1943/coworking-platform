@@ -84,8 +84,6 @@ return [
         'failover' => [
             'transport' => 'failover',
             'mailers' => [
-
-        'brevo' => ['transport' => 'brevo'],
                 'smtp',
                 'log',
             ],
@@ -95,8 +93,6 @@ return [
         'roundrobin' => [
             'transport' => 'roundrobin',
             'mailers' => [
-
-        'brevo' => ['transport' => 'brevo'],
                 'ses',
                 'postmark',
             ],
