@@ -57,6 +57,7 @@ test('monthly passes clamp month ends and block every intervening reservation', 
 });
 
 test('passes reject unconfigured rates closed starts and scheduled maintenance', function () {
+    $this->desk->update(['daily_rate' => null, 'monthly_rate' => null]);
     $data = ['type' => 'desk', 'resource_pid' => $this->desk->pid, 'rate_basis' => 'day', 'date' => '2026-12-03'];
     $this->actingAs($this->member)->postJson('/api/pass-quote', $data)->assertUnprocessable();
     $this->desk->update(['daily_rate' => '800.00']);
@@ -75,4 +76,16 @@ test('administrator accounts require current password and safe role assignment',
     $this->patchJson('/api/admin/users/'.$this->admin->pid, ['role' => 'member', 'current_password' => 'Coworking-demo-2026'])->assertUnprocessable();
     $this->patchJson('/api/admin/users/'.$this->manager->pid, ['role' => 'member', 'current_password' => 'Coworking-demo-2026'])->assertUnprocessable();
     $this->patchJson('/api/admin/users/'.$response->json('pid'), ['role' => 'member', 'current_password' => 'Coworking-demo-2026'])->assertOk();
+});
+
+
+test('example pass rates are opt-in and limited to the labeled fictional spaces', function () {
+    config(['app.demo_catalog' => false]);
+    $this->artisan('coworking:demo-pass-rates --apply')->assertFailed();
+    config(['app.demo_catalog' => true]);
+    $this->desk->space->update(['location' => 'Bole, Addis Ababa (demo)']);
+    $this->desk->update(['daily_rate' => null, 'monthly_rate' => '20000.00']);
+    $this->artisan('coworking:demo-pass-rates')->assertSuccessful(); expect($this->desk->fresh()->daily_rate)->toBeNull();
+    $this->artisan('coworking:demo-pass-rates --apply')->assertSuccessful();
+    expect($this->desk->fresh()->daily_rate)->toBe('720.00'); expect($this->desk->fresh()->monthly_rate)->toBe('20000.00');
 });
