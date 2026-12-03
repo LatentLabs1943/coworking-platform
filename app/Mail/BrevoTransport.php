@@ -18,8 +18,13 @@ class BrevoTransport extends AbstractTransport
         $key = config('services.brevo.key');
         if (!$key) throw new TransportException('The email API is not configured.');
         $sender = $email->getFrom()[0];
-        $payload = ['sender' => ['email' => $sender->getAddress(), 'name' => $sender->getName()],
-            'to' => array_map(fn ($address) => ['email' => $address->getAddress(), 'name' => $address->getName()], $email->getTo()),
+        // Brevo accepts an omitted display name but rejects an empty one.
+        $addressPayload = fn ($address) => array_filter(
+            ['email' => $address->getAddress(), 'name' => $address->getName()],
+            fn ($value) => $value !== ''
+        );
+        $payload = ['sender' => $addressPayload($sender),
+            'to' => array_values(array_map($addressPayload, $email->getTo())),
             'subject' => $email->getSubject()];
         if ($email->getHtmlBody()) $payload['htmlContent'] = $email->getHtmlBody();
         if ($email->getTextBody()) $payload['textContent'] = $email->getTextBody();

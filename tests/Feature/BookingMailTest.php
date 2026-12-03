@@ -53,6 +53,18 @@ test('HTTPS password recovery does not reveal whether an email exists', function
     Http::assertSent(fn ($request) => str_contains($request['htmlContent'], '/password-reset/'));
 });
 
+test('password recovery omits empty optional recipient names from the Brevo payload', function () {
+    Http::fake(function ($request) {
+        $recipient = $request['to'][0];
+        return array_key_exists('name', $recipient) && $recipient['name'] === ''
+            ? Http::response(['code' => 'missing_parameter', 'message' => 'name is missing in to'], 400)
+            : Http::response(['messageId' => 'reset-test'], 201);
+    });
+    $this->postJson('/forgot-password', ['email' => $this->member->email])->assertOk();
+    Http::assertSent(fn ($request) => array_is_list($request['to'])
+        && $request['to'][0] === ['email' => $this->member->email]);
+});
+
 test('email rejection diagnostics classify failures without logging provider secrets', function () {
     \Illuminate\Support\Facades\Log::spy();
     Http::fake(['api.brevo.com/*' => Http::response(['code' => 'permission_denied', 'message' => 'Account not activated; private@example.com secret-provider-body'], 403)]);
