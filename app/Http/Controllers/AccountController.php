@@ -26,8 +26,13 @@ class AccountController extends Controller
         $data = $request->validate(['name' => 'required|string|max:120', 'email' => 'required|email|max:255|unique:users,email',
             'role' => ['required', Rule::in(['member', 'space_manager', 'admin'])],
             'password' => ['required', 'confirmed', Password::min(12)], 'current_password' => 'required|current_password:web']);
-        $user = new User(collect($data)->only(['name', 'email', 'password'])->all());
-        $user->role = $data['role']; $user->save();
+        $user = DB::transaction(function () use ($request, $data) {
+            DB::table('users')->where('id', $request->user()->id)->update(['name' => DB::raw('name')]);
+            abort_unless(Access::admin($request->user()->fresh()), 403);
+            $user = new User(collect($data)->only(['name', 'email', 'password'])->all());
+            $user->role = $data['role']; $user->save();
+            return $user;
+        }, 5);
         return response()->json($user->only(['pid', 'name', 'email', 'role']), 201);
     }
 

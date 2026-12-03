@@ -27,6 +27,7 @@ class BookingMailDelivery
     {
         if (!self::enabled()) return;
         DB::transaction(function () use ($id) {
+            DB::table('booking_mail')->where('id', $id)->update(['attempts' => DB::raw('attempts')]);
             $item = BookingMail::whereKey($id)->lockForUpdate()->firstOrFail();
             if (in_array($item->status, ['sent', 'superseded'])) return;
             if ($item->event === 'confirmed' && Booking::findOrFail($item->booking_id)->status->value === 'cancelled') {
