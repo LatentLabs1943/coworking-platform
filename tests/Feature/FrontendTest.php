@@ -16,7 +16,9 @@ test('session bootstrap is private and only exposes the public member fields', f
 
 test('frontend routes serve the React shell while unknown API routes stay API errors', function () {
     foreach (['/', '/dashboard', '/password-reset/example-token'] as $path) {
-        $this->get($path)->assertOk()->assertSee('id="root"', false)->assertDontSee('csrf-token');
+        $response = $this->get($path)->assertOk();
+        $html = file_get_contents($response->baseResponse->getFile()->getPathname());
+        expect($html)->toContain('id="root"')->not->toContain('csrf-token');
     }
     $this->getJson('/api/not-a-route')->assertNotFound();
 });
