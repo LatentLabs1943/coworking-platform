@@ -52,3 +52,13 @@ test('HTTPS password recovery does not reveal whether an email exists', function
     expect($first)->toBe($second);
     Http::assertSent(fn ($request) => str_contains($request['htmlContent'], '/password-reset/'));
 });
+
+test('email rejection diagnostics classify failures without logging provider secrets', function () {
+    \Illuminate\Support\Facades\Log::spy();
+    Http::fake(['api.brevo.com/*' => Http::response(['code' => 'permission_denied', 'message' => 'Account not activated; private@example.com secret-provider-body'], 403)]);
+    $this->postJson('/forgot-password', ['email' => $this->member->email])->assertStatus(503);
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->with('Transactional email provider rejected the message.',
+        ['provider' => 'brevo', 'http_status' => 403, 'provider_code' => 'permission_denied', 'category' => 'account_approval'])->once();
+    \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->with('Password recovery email delivery failed.',
+        ['exception_type' => \Symfony\Component\Mailer\Exception\TransportException::class])->once();
+});

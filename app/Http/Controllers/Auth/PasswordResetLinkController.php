@@ -27,7 +27,8 @@ class PasswordResetLinkController extends Controller
         // need to show to the user. Finally, we'll send out a proper response.
         try {
             Password::sendResetLink($request->only('email'));
-        } catch (\Throwable) {
+        } catch (\Throwable $error) {
+            \Illuminate\Support\Facades\Log::warning('Password recovery email delivery failed.', ['exception_type' => get_class($error)]);
             abort(503, 'Email delivery is temporarily unavailable. Please try again later.');
         }
         // The response must not disclose whether an address has an account.
