@@ -33,3 +33,5 @@ Thumbs.db
 
 /frontend/node_modules
 /public/spa
+
+/.coworking-email.xml
