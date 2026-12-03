@@ -25,6 +25,7 @@ class Booking extends Model
         'user_id',
         'request_key',
         'payload_hash',
+        'rate_basis',
         'cancelled_at',
     ];
 
