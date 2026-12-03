@@ -20,7 +20,8 @@ class BookingController extends Controller
     public function store(Request $request, BookingService $service)
     {
         $data=$request->validate(['type'=>'required|in:desk,meeting_room','resource_pid'=>'required|string|max:64',
-            'start_datetime'=>'required|string|max:16','end_datetime'=>'required|string|max:16',
+            'rate_basis'=>'sometimes|in:hourly,day,month', 'date'=>'required_if:rate_basis,day,month|date_format:Y-m-d',
+            'start_datetime'=>'required_if:rate_basis,hourly|required_without:rate_basis|string|max:16','end_datetime'=>'required_if:rate_basis,hourly|required_without:rate_basis|string|max:16',
             'notes'=>'nullable|string|max:1000','request_key'=>'required|uuid']);
         $data['notes']=$data['notes']??null;
         return response()->json(Presenter::booking($service->create($request->user(),$data)),201);
@@ -51,6 +52,15 @@ class BookingController extends Controller
         $horizon=\Carbon\CarbonImmutable::now(AvailabilityService::ZONE)->startOfDay()->addDays(90);
         for($i=1;$i<7 && $start->addDays($i)->lte($horizon);$i++) $days[]=$service->day($asset,$start->addDays($i)->format('Y-m-d'));
         return response()->json(['timezone'=>AvailabilityService::ZONE,'days'=>$days]);
+    }
+    public function passQuote(Request $request, AvailabilityService $service)
+    {
+        $data=$request->validate(['type'=>'required|in:desk','resource_pid'=>'required|string|max:64','rate_basis'=>'required|in:day,month','date'=>'required|date_format:Y-m-d']);
+        $asset=$service->asset($data['type'],$data['resource_pid']); Access::view($request->user(),$asset->space);
+        [$start,$end,$quote]=$service->reservation($asset,$data);
+        abort_if($service->maintenanceConflict($asset,$start,$end),409,'This pass overlaps scheduled maintenance.');
+        abort_if($service->conflicts($asset,$start,$end),409,'This pass overlaps an existing reservation. Try another desk or date.');
+        return response()->json($quote);
     }
     public function quote(Request $request,AvailabilityService $service)
     {

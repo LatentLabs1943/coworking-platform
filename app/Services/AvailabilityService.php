@@ -66,6 +66,42 @@ class AvailabilityService
         return ['currency' => 'ETB', 'minutes' => $minutes, 'hourly_rate' => number_format($hourlyCents / 100, 2, '.', ''), 'total_amount' => number_format($cents / 100, 2, '.', '')];
     }
 
+    public function reservation(Desk|MeetingRoom $asset, array $input): array
+    {
+        $basis = $input['rate_basis'] ?? 'hourly';
+        if ($basis === 'hourly') {
+            [$start, $end] = $this->interval($input);
+            return [$start, $end, $this->quote($asset, $start, $end)];
+        }
+        if (!$asset instanceof Desk || !in_array($basis, ['day', 'month'])) {
+            throw ValidationException::withMessages(['rate_basis' => 'Day and month passes are available for desks only.']);
+        }
+        $date = $input['date'] ?? '';
+        try {
+            $first = Date::createFromFormat('!Y-m-d', $date, self::ZONE);
+            if ($first->format('Y-m-d') !== $date || $first->gt(Date::now(self::ZONE)->startOfDay()->addDays(90))) throw new \InvalidArgumentException;
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['date' => 'Choose a valid start date within the next 90 days.']);
+        }
+        $windows = $asset->space->opening_hours[strtolower($first->format('l'))] ?? [];
+        $rate = $basis === 'day' ? $asset->daily_rate : $asset->monthly_rate;
+        if (!$windows || $rate === null || $asset->status->value !== 'available' || $asset->space->status->value !== 'active') {
+            throw ValidationException::withMessages(['rate_basis' => 'This pass is not offered for that desk or start date.']);
+        }
+        $start = $first->setTimeFromTimeString($windows[0]['open']);
+        if ($start->lte(Date::now(self::ZONE))) throw ValidationException::withMessages(['date' => 'Choose a date whose first opening is still in the future.']);
+        $last = $basis === 'day' ? $first : $first->addMonthNoOverflow()->subDay();
+        $lastWindows = $asset->space->opening_hours[strtolower($last->format('l'))] ?? [];
+        while (!$lastWindows && $last->gt($first)) {
+            $last = $last->subDay();
+            $lastWindows = $asset->space->opening_hours[strtolower($last->format('l'))] ?? [];
+        }
+        $end = $last->setTimeFromTimeString($lastWindows[array_key_last($lastWindows)]['close']);
+        return [$start, $end, ['currency' => 'ETB', 'rate_basis' => $basis, 'total_amount' => (string) $rate,
+            'start_datetime' => $start->format('Y-m-d\TH:i'), 'end_datetime' => $end->format('Y-m-d\TH:i'),
+            'renewal_date' => $basis === 'month' ? $first->addMonthNoOverflow()->format('Y-m-d') : null]];
+    }
+
     public function maintenanceConflict(Desk|MeetingRoom $asset, Date $start, Date $end): bool
     {
         return $asset->maintenancePeriods()->whereNull('cancelled_at')

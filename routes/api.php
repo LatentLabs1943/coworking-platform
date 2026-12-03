@@ -7,6 +7,7 @@ Route::get('/spaces',[SpaceController::class,'index']);
 Route::get('/spaces/{pid}',[SpaceController::class,'show']);
 Route::get('/availability',[BookingController::class,'availability']);
 Route::get('/availability/week',[BookingController::class,'week'])->middleware('throttle:30,1');
+Route::post('/pass-quote',[BookingController::class,'passQuote'])->middleware('throttle:60,1');
 Route::post('/quote',[BookingController::class,'quote'])->middleware('throttle:60,1');
 Route::get('/amenities',[TaxonomyController::class,'index']);
 Route::get('/equipment',[TaxonomyController::class,'index']);
