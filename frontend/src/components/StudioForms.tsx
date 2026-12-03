@@ -64,13 +64,14 @@ export function ResourceForm({ space, type, resource, equipment, onClose, onSave
 }
 export function TaxonomyDialog({ kind, initialItems, onClose, onChanged }: { kind: Taxonomy; initialItems: Facility[]; onClose: () => void; onChanged: () => void }) {
   const [items, setItems] = useState(initialItems), [edit, setEdit] = useState<Facility | null>(null), [remove, setRemove] = useState<Facility | null>(null);
+  const [formVersion, setFormVersion] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null), task = useTask();
   useEffect(() => { if (edit) nameRef.current?.focus(); }, [edit]);
-  async function refresh() { setItems(await api<Facility[]>('/api/' + kind)); setEdit(null); setRemove(null); onChanged(); }
+  async function refresh() { setItems(await api<Facility[]>('/api/' + kind)); setEdit(null); setRemove(null); setFormVersion(value => value + 1); onChanged(); }
   return <Dialog title={remove ? `Remove ${remove.name}?` : kind === 'amenities' ? 'Studio amenities.' : 'Room equipment.'} kicker="SHARED CATALOG" onClose={onClose}>
     {remove ? <><p className="dialog-description">This removes the shared item and its assignments from every space or room. Reservations are preserved.</p><div className="form-actions"><button className="button" disabled={task.busy} onClick={() => setRemove(null)}>Keep item</button><button className="button button-dark" disabled={task.busy} onClick={() => void task.run(async () => { await api(`/api/${kind}/${remove.pid}`, 'DELETE'); await refresh(); })}>Remove item</button></div></> : <>
       <div>{items.map(item => <div className="resource-row" key={item.pid}><div className="min-w-0 flex-1"><h4>{item.name}</h4><span className="helper">{item.description}</span></div><button className="button" disabled={task.busy} onClick={() => setEdit(item)}>Edit</button><button className="text-button" disabled={task.busy} onClick={() => { task.setError(''); setRemove(item); }}>Remove</button></div>)}</div>
-      <h3 className="mt-5">{edit ? 'Edit item' : 'Add an item'}</h3><form key={edit?.pid || 'new'} className="form-stack" id="tax-form" onSubmit={event => {
+      <h3 className="mt-5">{edit ? 'Edit item' : 'Add an item'}</h3><form key={(edit?.pid || 'new') + ':' + formVersion} className="form-stack" id="tax-form" onSubmit={event => {
         event.preventDefault(); const data = values(event.currentTarget);
         void task.run(async () => { await api(`/api/${kind}` + (edit ? '/' + edit.pid : ''), edit ? 'PUT' : 'POST', data); await refresh(); });
       }}><label>Name<input ref={nameRef} name="name" defaultValue={edit?.name || ''} maxLength={80} required /></label><label>Description<input name="description" defaultValue={edit?.description || ''} maxLength={255} /></label><button className="button button-dark" disabled={task.busy}>Save item</button>{edit && <button type="button" className="text-button" onClick={() => setEdit(null)}>Add a different item</button>}</form>

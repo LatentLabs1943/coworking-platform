@@ -90,6 +90,13 @@ describe('member journeys', () => {
 });
 
 describe('studio forms', () => {
+  it('clears the add-item form after saving so the next facility starts empty', async () => {
+    const fetcher = vi.fn(async (_path: string, init?: RequestInit) => response(init?.method === 'POST' ? {} : [{ pid: 'wifi', name: 'WiFi' }]));
+    vi.stubGlobal('fetch', fetcher); const user = userEvent.setup();
+    render(<TaxonomyDialog kind="amenities" initialItems={[]} onClose={() => {}} onChanged={() => {}} />);
+    await user.type(screen.getByLabelText('Name'), 'WiFi'); await user.click(screen.getByRole('button', { name: 'Save item' }));
+    await screen.findByText('WiFi'); expect(screen.getByLabelText('Name')).toHaveValue('');
+  });
   it('submits split hours and the administrator assignment while clearing all amenities', async () => {
     const fetcher = vi.fn(async (_path: string, _init?: RequestInit) => response({})); vi.stubGlobal('fetch', fetcher); const saved = vi.fn();
     const user = userEvent.setup(); render(<SpaceForm space={space} admin managers={[{ pid: 'manager-1', name: 'Manager', role: 'space_manager' }]} amenities={[{ pid: 'wifi', name: 'WiFi' }]} onClose={() => {}} onSaved={saved} />);
