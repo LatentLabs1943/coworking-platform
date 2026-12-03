@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/spaces',[SpaceController::class,'index']);
 Route::get('/spaces/{pid}',[SpaceController::class,'show']);
 Route::get('/availability',[BookingController::class,'availability']);
+Route::get('/availability/week',[BookingController::class,'week'])->middleware('throttle:30,1');
+Route::post('/pass-quote',[BookingController::class,'passQuote'])->middleware('throttle:60,1');
 Route::post('/quote',[BookingController::class,'quote'])->middleware('throttle:60,1');
 Route::get('/amenities',[TaxonomyController::class,'index']);
 Route::get('/equipment',[TaxonomyController::class,'index']);
@@ -20,6 +22,14 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::get('/bookings/{pid}',[BookingController::class,'show']);
     Route::post('/bookings',[BookingController::class,'store'])->middleware('throttle:30,1');
     Route::post('/bookings/{pid}/cancel',[BookingController::class,'cancel'])->middleware('throttle:30,1');
+    Route::get('/maintenance',[\App\Http\Controllers\MaintenanceController::class,'index']);
+    Route::post('/maintenance',[\App\Http\Controllers\MaintenanceController::class,'store'])->middleware('throttle:30,1');
+    Route::post('/maintenance/{pid}/cancel',[\App\Http\Controllers\MaintenanceController::class,'cancel']);
+    Route::get('/admin/booking-mail',[\App\Http\Controllers\BookingMailController::class,'index']);
+    Route::post('/admin/booking-mail/{pid}/retry',[\App\Http\Controllers\BookingMailController::class,'retry'])->middleware('throttle:10,1');
+    Route::get('/admin/users',[\App\Http\Controllers\AccountController::class,'index']);
+    Route::post('/admin/users',[\App\Http\Controllers\AccountController::class,'store'])->middleware('throttle:10,1');
+    Route::patch('/admin/users/{pid}',[\App\Http\Controllers\AccountController::class,'update'])->middleware('throttle:10,1');
     Route::get('/managers',function(Request $r){
         abort_unless(\App\Services\Access::admin($r->user()),403);
         return \App\Models\User::whereIn('role',['admin','space_manager'])->orderBy('name')->get(['pid','name','role']);

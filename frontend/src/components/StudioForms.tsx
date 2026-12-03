@@ -55,6 +55,8 @@ export function ResourceForm({ space, type, resource, equipment, onClose, onSave
       <div className="row"><label>Hourly rate · ETB<input type="number" name="hourly_rate" min="0" max="99999.99" step="0.01" defaultValue={resource?.hourly_rate || ''} required /></label>
         {room ? <label>Capacity<input type="number" name="capacity" defaultValue={resource?.capacity || 4} min="1" max="500" required /></label> : <label>Desk type<select name="type" defaultValue={resource?.desk_type || 'hot_desk'}>{['hot_desk', 'dedicated_desk'].map(v => <option key={v} value={v}>{v.replaceAll('_', ' ')}</option>)}</select></label>}
       </div>
+      {!room && <div className="row"><label>Day pass · ETB (optional)<input type="number" name="daily_rate" min="0" max="999999.99" step="0.01" defaultValue={resource?.daily_rate ?? ''} /></label><label>Month pass · ETB (optional)<input type="number" name="monthly_rate" min="0" max="999999.99" step="0.01" defaultValue={resource?.monthly_rate ?? ''} /></label></div>}
+      {!room && <p className="helper">Leave a pass rate blank to disable that option. Existing reservations keep their original price.</p>}
       <label>Status<select name="status" defaultValue={resource?.status || 'available'}>{(room ? ['available', 'unavailable', 'maintenance'] : ['available', 'in_use', 'under_maintenance']).map(v => <option key={v} value={v}>{v.replaceAll('_', ' ')}</option>)}</select></label>
       <p className="helper">Only available resources accept new reservations. Changing status preserves existing reservations.</p>
       {room && <><h3>Equipment</h3><FacilityChecks items={equipment} chosen={resource?.equipment || []} name="equipment" /></>}

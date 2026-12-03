@@ -25,6 +25,8 @@ class Desk extends Model
 
     protected $casts = [
         'hourly_rate' => 'decimal:2',
+        'daily_rate' => 'decimal:2',
+        'monthly_rate' => 'decimal:2',
         'type' => DeskTypeEnum::class,
         'status' => AssetStatusEnum::class,
     ];
@@ -32,6 +34,11 @@ class Desk extends Model
     public function space()
     {
         return $this->belongsTo(Space::class, 'space_id');
+    }
+
+    public function maintenancePeriods()
+    {
+        return $this->morphMany(MaintenancePeriod::class, 'resource');
     }
 
     public function bookings()

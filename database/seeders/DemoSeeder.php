@@ -26,7 +26,7 @@ class DemoSeeder extends Seeder
             ] as [$name,$location,$description]) {
                 $s=Space::firstOrCreate(['name'=>$name],['location'=>$location,'description'=>$description,'manager_id'=>$users['manager']->id,'opening_hours'=>$hours]);
                 $s->amenities()->syncWithoutDetaching($amenities);
-                foreach([['Window desk',120,'hot_desk'],['Focus desk',160,'dedicated_desk']] as [$desk,$rate,$type]) $s->desks()->firstOrCreate(['name'=>$desk],['hourly_rate'=>$rate,'daily_rate'=>null,'monthly_rate'=>null,'type'=>$type]);
+                foreach([['Window desk',120,'hot_desk'],['Focus desk',160,'dedicated_desk']] as [$desk,$rate,$type]) $s->desks()->firstOrCreate(['name'=>$desk],['hourly_rate'=>$rate,'daily_rate'=>$rate*6,'monthly_rate'=>$rate*120,'type'=>$type]);
                 foreach([['The Huddle',4,350],['The Boardroom',10,650]] as [$name,$capacity,$rate]) {
                     $room=$s->meeting_rooms()->firstOrCreate(['name'=>$name],['hourly_rate'=>$rate,'capacity'=>$capacity]);
                     $room->equipment()->syncWithoutDetaching($equipment);

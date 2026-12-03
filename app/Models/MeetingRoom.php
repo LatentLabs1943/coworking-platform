@@ -30,6 +30,11 @@ class MeetingRoom extends Model
         return $this->belongsTo(Space::class, 'space_id');
     }
 
+    public function maintenancePeriods()
+    {
+        return $this->morphMany(MaintenancePeriod::class, 'resource');
+    }
+
     public function bookings()
     {
         return $this->morphMany(Booking::class, 'bookable');

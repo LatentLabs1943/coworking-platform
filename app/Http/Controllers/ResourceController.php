@@ -26,6 +26,8 @@ class ResourceController extends Controller
         $room=$a instanceof MeetingRoom;
         $data=$r->validate(['name'=>'required|string|max:120','space_pid'=>'required|exists:spaces,pid',
             'hourly_rate'=>'required|numeric|decimal:0,2|min:0|max:99999.99',
+            'daily_rate'=>$room?'prohibited':'sometimes|nullable|numeric|decimal:0,2|min:0|max:999999.99',
+            'monthly_rate'=>$room?'prohibited':'sometimes|nullable|numeric|decimal:0,2|min:0|max:999999.99',
             'status'=>$room?'required|in:available,unavailable,maintenance':'required|in:available,in_use,under_maintenance',
             'capacity'=>$room?'required|integer|min:1|max:500':'prohibited',
             'type'=>$room?'prohibited':'required|in:hot_desk,dedicated_desk',

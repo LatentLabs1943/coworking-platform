@@ -34,12 +34,18 @@ DemoSeeder refuses to run outside local/testing. Re-running it retains existing 
 ## What works
 
 - Search by space/neighborhood, desk/room and capacity; inspect opening hours and facilities.
-- Cookie session registration/sign-in/sign-out, throttled login, CSRF protection and password reset screens. No browser bearer tokens are stored. Mail delivery requires your own SMTP configuration; local mail is logged.
+- Cookie session registration/sign-in/sign-out, throttled login, CSRF protection and password reset screens. No browser bearer tokens are stored. Live delivery requires verified HTTPS email configuration; local mail is logged while delivery is disabled.
 - Availability by date, accessible start-time buttons, duration selection, server quotes, confirmation, private reservation history and cancellation.
 - Assigned managers edit space details and split opening windows, add/edit desks and rooms, set rates/capacity/equipment and take resources out of service. They can inspect and cancel future reservations in their own spaces.
+- Weekly availability summarizes the next seven days. Assigned managers schedule private maintenance windows; existing reservation conflicts are rejected rather than cancelled.
+- Optional desk day/month passes use configured fixed ETB rates and reserve the complete period. The monthly period runs from the chosen date to the day before the corresponding date next month, clamped at month end; access remains limited to opening windows. Passes do not renew automatically.
+- Administrators create accounts and change roles after confirming their current password. Self-demotion is blocked, and assigned spaces must be reassigned before a manager becomes a member.
+- Opt-in Brevo HTTPS email supports password recovery and labeled booking confirmation/cancellation messages. A transactional outbox retains failed deliveries for explicit retries without undoing bookings. See [email setup](docs/email.md).
 - Administrators create spaces, assign existing managers, and maintain shared amenities/equipment. Operators provision accounts with `php artisan coworking:create-user email@example.com --role=admin --name="Your name"`; passwords are entered through hidden prompts. Public registration always creates a member.
 
 ## Booking rules
+
+Hourly bookings retain the rules below; optional desk passes reserve a full day or one month as described in [the operations specification](docs/remaining-features.md).
 
 All input and UI times are Africa/Addis_Ababa (UTC+3); database timestamps are UTC. Choose a future same-day reservation, in 30-minute increments, up to eight hours and 90 days ahead. The entire interval must fit one opening window. Closed days, lunch breaks, inactive spaces, unavailable assets and occupied intervals cannot be booked. Adjacent reservations are permitted.
 
@@ -101,4 +107,4 @@ The upgrade migration is additive and gives existing space owners the space_mana
 
 ## Scope
 
-This release implements the booking and management vision in [the supplied discussion](https://chatgpt.com/share/6b0fe084-c438-83ea-a881-c4812755e7b9). It does not add memberships, recurring reservations, asset moves, online payments, email booking notifications or multi-timezone spaces. The initial schema’s daily/monthly rate columns are retained for compatibility but the booking engine uses hourly pricing. Half-hour selection and the 90-day horizon are explicit product defaults, adjustable in the availability service.
+This release implements discovery, transactional reservations, studio management and the operations features in [the supplied discussion](https://chatgpt.com/share/6b0fe084-c438-83ea-a881-c4812755e7b9) and the owner's follow-up requests. The live catalog remains a clearly labeled portfolio demonstration. Live email requires a verified sender and privately configured API key. Memberships, recurring bookings, rescheduling, online payments and multiple timezones are separate product extensions.

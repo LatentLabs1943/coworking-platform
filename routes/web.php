@@ -12,7 +12,7 @@ Route::get('/bootstrap', function (Request $request) {
         'csrf_token' => csrf_token(),
         'user' => $request->user()?->only(['pid', 'name', 'email', 'role']),
         'demo_catalog' => (bool) config('app.demo_catalog'),
-        'recovery_enabled' => !in_array(config('mail.default'), ['log', 'array']),
+        'recovery_enabled' => \App\Services\BookingMailDelivery::enabled(),
     ])->header('Cache-Control', 'no-store, private');
 });
 if(app()->environment(['local','testing'])) Route::view('/_responsive','responsive');

@@ -66,6 +66,49 @@ class AvailabilityService
         return ['currency' => 'ETB', 'minutes' => $minutes, 'hourly_rate' => number_format($hourlyCents / 100, 2, '.', ''), 'total_amount' => number_format($cents / 100, 2, '.', '')];
     }
 
+    public function reservation(Desk|MeetingRoom $asset, array $input): array
+    {
+        $basis = $input['rate_basis'] ?? 'hourly';
+        if ($basis === 'hourly') {
+            [$start, $end] = $this->interval($input);
+            return [$start, $end, $this->quote($asset, $start, $end)];
+        }
+        if (!$asset instanceof Desk || !in_array($basis, ['day', 'month'])) {
+            throw ValidationException::withMessages(['rate_basis' => 'Day and month passes are available for desks only.']);
+        }
+        $date = $input['date'] ?? '';
+        try {
+            $first = Date::createFromFormat('!Y-m-d', $date, self::ZONE);
+            if ($first->format('Y-m-d') !== $date || $first->gt(Date::now(self::ZONE)->startOfDay()->addDays(90))) throw new \InvalidArgumentException;
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['date' => 'Choose a valid start date within the next 90 days.']);
+        }
+        $windows = $asset->space->opening_hours[strtolower($first->format('l'))] ?? [];
+        $rate = $basis === 'day' ? $asset->daily_rate : $asset->monthly_rate;
+        if (!$windows || $rate === null || $asset->status->value !== 'available' || $asset->space->status->value !== 'active') {
+            throw ValidationException::withMessages(['rate_basis' => 'This pass is not offered for that desk or start date.']);
+        }
+        $start = $first->setTimeFromTimeString($windows[0]['open']);
+        if ($start->lte(Date::now(self::ZONE))) throw ValidationException::withMessages(['date' => 'Choose a date whose first opening is still in the future.']);
+        $last = $basis === 'day' ? $first : $first->addMonthNoOverflow()->subDay();
+        $lastWindows = $asset->space->opening_hours[strtolower($last->format('l'))] ?? [];
+        while (!$lastWindows && $last->gt($first)) {
+            $last = $last->subDay();
+            $lastWindows = $asset->space->opening_hours[strtolower($last->format('l'))] ?? [];
+        }
+        $end = $last->setTimeFromTimeString($lastWindows[array_key_last($lastWindows)]['close']);
+        return [$start, $end, ['currency' => 'ETB', 'rate_basis' => $basis, 'total_amount' => (string) $rate,
+            'start_datetime' => $start->format('Y-m-d\TH:i'), 'end_datetime' => $end->format('Y-m-d\TH:i'),
+            'renewal_date' => $basis === 'month' ? $first->addMonthNoOverflow()->format('Y-m-d') : null]];
+    }
+
+    public function maintenanceConflict(Desk|MeetingRoom $asset, Date $start, Date $end): bool
+    {
+        return $asset->maintenancePeriods()->whereNull('cancelled_at')
+            ->where('starts_at', '<', $end->utc()->format('Y-m-d H:i:s'))
+            ->where('ends_at', '>', $start->utc()->format('Y-m-d H:i:s'))->exists();
+    }
+
     public function conflicts(Desk|MeetingRoom $asset, Date $start, Date $end): bool
     {
         return $asset->bookings()->whereIn('status', ['pending', 'confirmed'])
@@ -86,6 +129,9 @@ class AvailabilityService
         $bookings = $asset->bookings()->whereIn('status', ['pending', 'confirmed'])
             ->where('start_datetime', '<', $day->addDay()->utc()->format('Y-m-d H:i:s'))
             ->where('end_datetime', '>', $day->utc()->format('Y-m-d H:i:s'))->get();
+        $maintenance = $asset->maintenancePeriods()->whereNull('cancelled_at')
+            ->where('starts_at', '<', $day->addDay()->utc()->format('Y-m-d H:i:s'))
+            ->where('ends_at', '>', $day->utc()->format('Y-m-d H:i:s'))->get();
         $slots = [];
         for ($minute = 0; $minute < 1440; $minute += 30) {
             $start = $day->addMinutes($minute);
@@ -99,7 +145,8 @@ class AvailabilityService
                 continue;
             }
             $busy = $bookings->contains(fn (Booking $booking) => $booking->start_datetime->lt($end) && $booking->end_datetime->gt($start));
-            $slots[] = ['start' => $start->format('Y-m-d\TH:i'), 'end' => $end->format('Y-m-d\TH:i'), 'available' => ! $busy, 'total_amount' => $quote['total_amount']];
+            $blocked = $maintenance->contains(fn ($period) => $period->starts_at->lt($end) && $period->ends_at->gt($start));
+            $slots[] = ['start' => $start->format('Y-m-d\TH:i'), 'end' => $end->format('Y-m-d\TH:i'), 'available' => ! $busy && !$blocked, 'reason' => $blocked ? 'maintenance' : ($busy ? 'reserved' : null), 'total_amount' => $quote['total_amount']];
         }
         return ['date' => $date, 'timezone' => self::ZONE, 'currency' => 'ETB', 'slots' => $slots];
     }

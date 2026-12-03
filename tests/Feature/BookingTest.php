@@ -9,7 +9,7 @@ beforeEach(function(){
     $this->member=User::where('email','member@example.test')->first();
     $this->manager=User::where('email','manager@example.test')->first();
     $this->admin=User::where('email','admin@example.test')->first();
-    $this->desk=Desk::first();
+    $this->desk=Desk::where('name', 'Window desk')->orderBy('id')->firstOrFail();
     $this->payload=['type'=>'desk','resource_pid'=>$this->desk->pid,'start_datetime'=>'2026-12-03T09:00','end_datetime'=>'2026-12-03T10:30','request_key'=>(string)Str::uuid()];
 });
 
@@ -22,7 +22,7 @@ test('overlapping bookings fail while adjacent intervals and other resources wor
     $this->actingAs($this->member)->postJson('/api/bookings',$this->payload)->assertCreated();
     $this->postJson('/api/bookings',array_replace($this->payload,['request_key'=>(string)Str::uuid(),'start_datetime'=>'2026-12-03T10:00','end_datetime'=>'2026-12-03T11:00']))->assertConflict();
     $this->postJson('/api/bookings',array_replace($this->payload,['request_key'=>(string)Str::uuid(),'start_datetime'=>'2026-12-03T10:30','end_datetime'=>'2026-12-03T11:00']))->assertCreated();
-    $this->postJson('/api/bookings',array_replace($this->payload,['request_key'=>(string)Str::uuid(),'resource_pid'=>Desk::skip(1)->first()->pid]))->assertCreated();
+    $this->postJson('/api/bookings',array_replace($this->payload,['request_key'=>(string)Str::uuid(),'resource_pid'=>Desk::where('id','!=',$this->desk->id)->orderBy('id')->first()->pid]))->assertCreated();
 });
 test('a request retry returns the same booking and changed payload conflicts',function(){
     $first=$this->actingAs($this->member)->postJson('/api/bookings',$this->payload)->assertCreated()->json('pid');
@@ -76,7 +76,7 @@ test('members cannot mutate spaces assets shared catalogs or read studio reserva
 });
 test('managers can edit their assets but cannot cross space boundaries',function(){
     $other=User::factory()->create();$other->forceFill(['role'=>'space_manager'])->save();
-    $s=Space::skip(1)->first();$s->update(['manager_id'=>$other->id]);
+    $s=Space::orderBy('id')->skip(1)->first();$s->update(['manager_id'=>$other->id]);
     $a=$s->desks->first();
     $this->actingAs($this->manager)->putJson('/api/desks/'.$a->pid,[])->assertForbidden();
     $this->putJson('/api/desks/'.$this->desk->pid,['name'=>'Updated desk','space_pid'=>$this->desk->space->pid,'hourly_rate'=>'140.50','status'=>'available','type'=>'hot_desk'])->assertOk()->assertJsonPath('hourly_rate','140.50');

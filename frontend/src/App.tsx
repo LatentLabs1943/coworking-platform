@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, bootstrap, errorMessage } from './api';
 import type { AuthMode, Booking, Bootstrap, Resource, ResourceType, Space, Taxonomy, View } from './types';
+import { AdminDialog } from './components/AdminDialog';
+import { MaintenanceDialog } from './components/MaintenanceDialog';
 import { AuthDialog } from './components/AuthDialog';
 import { BookingDialog } from './components/BookingDialog';
 import { Explore, SpaceDetails } from './components/Explore';
@@ -10,7 +12,7 @@ import type { StudioCatalog } from './components/Studio';
 import { ResourceForm, SpaceForm, TaxonomyDialog } from './components/StudioForms';
 import { ErrorMessage, useTask } from './components/common';
 
-type Modal = { kind: 'auth'; mode: AuthMode; pending?: Resource } | { kind: 'details'; space: Space } | { kind: 'booking'; resource: Resource } | { kind: 'cancel'; booking: Booking } | { kind: 'space'; space?: Space; catalog: StudioCatalog } | { kind: 'resource'; space: Space; type: ResourceType; resource?: Resource; catalog: StudioCatalog } | { kind: 'taxonomy'; taxonomy: Taxonomy; catalog: StudioCatalog };
+type Modal = { kind: 'maintenance'; resource: Resource } | { kind: 'admin'; mode: 'accounts' | 'mail' } | { kind: 'auth'; mode: AuthMode; pending?: Resource } | { kind: 'details'; space: Space } | { kind: 'booking'; resource: Resource } | { kind: 'cancel'; booking: Booking } | { kind: 'space'; space?: Space; catalog: StudioCatalog } | { kind: 'resource'; space: Space; type: ResourceType; resource?: Resource; catalog: StudioCatalog } | { kind: 'taxonomy'; taxonomy: Taxonomy; catalog: StudioCatalog };
 export function App() {
   const [session, setSession] = useState<Bootstrap | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   const [view, setView] = useState<View>('explore'), [modal, setModal] = useState<Modal | null>(null), [revision, setRevision] = useState(0), [notice, setNotice] = useState('');
@@ -43,10 +45,12 @@ export function App() {
       <ErrorMessage message={task.error} />
       {view === 'explore' && <Explore key={revision} demo={session.demo_catalog} onBook={book} onDetails={space => setModal({ kind: 'details', space })} />}
       {view === 'bookings' && <section><div className="section-heading"><div><p className="eyebrow">ON YOUR CALENDAR</p><h1 className="page-title">Your reservations.</h1></div></div><Reservations key={session.user?.pid || 'guest'} user={session.user} revision={revision} onLogin={() => setModal({ kind: 'auth', mode: 'login' })} onCancel={booking => setModal({ kind: 'cancel', booking })} /></section>}
-      {view === 'manage' && manager && session.user && <Studio user={session.user} revision={revision} onSpace={(space, catalog) => setModal({ kind: 'space', space, catalog })} onResource={(space, type, resource, catalog) => setModal({ kind: 'resource', space, type, resource, catalog })} onTaxonomy={(taxonomy, catalog) => setModal({ kind: 'taxonomy', taxonomy, catalog })} onCancel={booking => setModal({ kind: 'cancel', booking })} />}
+      {view === 'manage' && manager && session.user && <Studio onMaintenance={resource => setModal({ kind: 'maintenance', resource })} onAdmin={mode => setModal({ kind: 'admin', mode })} user={session.user} revision={revision} onSpace={(space, catalog) => setModal({ kind: 'space', space, catalog })} onResource={(space, type, resource, catalog) => setModal({ kind: 'resource', space, type, resource, catalog })} onTaxonomy={(taxonomy, catalog) => setModal({ kind: 'taxonomy', taxonomy, catalog })} onCancel={booking => setModal({ kind: 'cancel', booking })} />}
       <p role="status" aria-live="polite" className={notice ? 'fixed right-5 bottom-5 z-30 max-w-[calc(100%_-_40px)] rounded-xl bg-ink px-5 py-4 text-sm text-white shadow-xl' : 'sr-only'}>{notice}</p>
     </main>
     <footer className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-5 border-t border-line px-5 py-8 text-sm sm:px-8"><a className="font-display font-bold" href="/">co. <span className="ml-2 text-xs tracking-wider">COWORKING</span></a><p className="text-muted">Make room for your best work.</p><span className="text-[10px] tracking-wider text-muted">ADDIS ABABA · ETHIOPIA</span></footer>
+    {modal?.kind === 'admin' && session.user?.role === 'admin' && <AdminDialog mode={modal.mode} user={session.user} onClose={close} onChanged={changed} />}
+    {modal?.kind === 'maintenance' && <MaintenanceDialog resource={modal.resource} onClose={close} onChanged={changed} />}
     {modal?.kind === 'auth' && <AuthDialog initialMode={modal.mode} recoveryEnabled={session.recovery_enabled} onClose={close} notify={setNotice} onAuthenticated={data => { setSession(data); changed(); setModal(modal.pending ? { kind: 'booking', resource: modal.pending } : null); }} />}
     {modal?.kind === 'details' && <SpaceDetails space={modal.space} onClose={close} />}
     {modal?.kind === 'booking' && <BookingDialog resource={modal.resource} demo={session.demo_catalog} onClose={close} onHistory={() => { close(); changed(); navigate('bookings'); }} />}
