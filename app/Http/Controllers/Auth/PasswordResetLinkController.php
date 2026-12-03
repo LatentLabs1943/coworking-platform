@@ -17,7 +17,7 @@ class PasswordResetLinkController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        abort_if(app()->environment('production') && in_array(config('mail.default'), ['log', 'array']), 503, 'Email recovery has not been configured. Contact the studio administrator.');
+        abort_if(app()->environment('production') && !\App\Services\BookingMailDelivery::enabled(), 503, 'Email recovery has not been configured. Contact the studio administrator.');
         $request->validate([
             'email' => ['required', 'email'],
         ]);
@@ -25,16 +25,12 @@ class PasswordResetLinkController extends Controller
         // We will send the password reset link to this user. Once we have attempted
         // to send the link, we will examine the response then see the message we
         // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
-
-        if ($status != Password::RESET_LINK_SENT) {
-            throw ValidationException::withMessages([
-                'email' => [__($status)],
-            ]);
+        try {
+            Password::sendResetLink($request->only('email'));
+        } catch (\Throwable) {
+            abort(503, 'Email delivery is temporarily unavailable. Please try again later.');
         }
-
-        return response()->json(['status' => __($status)]);
+        // The response must not disclose whether an address has an account.
+        return response()->json(['status' => 'If an account exists, a reset link will be sent.']);
     }
 }
