@@ -4,9 +4,10 @@ import type { Booking, PassQuote, Resource } from '../types';
 import { dateLabel, eatDate, money } from '../utils';
 import { ErrorMessage, useTask } from './common';
 
-export function PassBooking({ resource, basis, demo, onHistory }: { resource: Resource; basis: 'day' | 'month'; demo: boolean; onHistory: () => void }) {
+export function PassBooking({ resource, basis, demo, onHistory, onBusy }: { resource: Resource; basis: 'day' | 'month'; demo: boolean; onHistory: () => void; onBusy?: (busy: boolean) => void }) {
   const [date, setDate] = useState(eatDate), [notes, setNotes] = useState(''), [quote, setQuote] = useState<{ key: string; value: PassQuote } | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [booked, setBooked] = useState<Booking | null>(null);
   const task = useTask(), request = useRef({ payload: '', key: '' });
+  useEffect(() => { onBusy?.(task.busy); }, [task.busy, onBusy]);
   const payload = { type: 'desk', resource_pid: resource.pid, rate_basis: basis, date }, key = JSON.stringify(payload);
   useEffect(() => {
     const controller = new AbortController(); setQuote(null); setLoading(true); setError('');

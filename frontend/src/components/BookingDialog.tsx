@@ -11,7 +11,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
   const [availability, setAvailability] = useState<Availability | null>(null), [slotsLoading, setSlotsLoading] = useState(true), [slotsError, setSlotsError] = useState('');
   const [quote, setQuote] = useState<{ key: string; data: Quote } | null>(null), [quoteError, setQuoteError] = useState(''), [quoteLoading, setQuoteLoading] = useState(false);
   const [booked, setBooked] = useState<Booking | null>(null), task = useTask();
-  const [basis, setBasis] = useState<'hourly' | 'day' | 'month'>('hourly'), [weekly, setWeekly] = useState(false);
+  const [basis, setBasis] = useState<'hourly' | 'day' | 'month'>('hourly'), [weekly, setWeekly] = useState(false), [passBusy, setPassBusy] = useState(false);
   const request = useRef({ payload: '', key: '' });
   const payload = useMemo(() => start && start.startsWith(date + 'T') ? interval(resource, start, duration) : null, [resource, date, start, duration]);
   const payloadKey = JSON.stringify(payload);
@@ -36,7 +36,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
     {booked ? <><p className="dialog-description">{booked.resource.name} at {booked.resource.space_name}</p><div className="panel"><p className="mb-3"><strong>{dateLabel(booked.start_datetime)}</strong> · {booked.start_datetime.slice(11)}–{booked.end_datetime.slice(11)} EAT</p><p className="mb-3">{money(booked.total_amount)} ETB · {booked.status}</p><p className="helper">Reference: {booked.booking_reference}</p></div><button className="button button-dark" onClick={onHistory}>View my reservations</button></> : <>
       <p className="dialog-description">{resource.space_name} · {resource.capacity === 1 ? 'Desk' : `${resource.capacity} people`} · {money(resource.hourly_rate)} ETB/hour<br />All dates and times are in Addis Ababa (EAT, UTC+3).</p>
       {!!resource.equipment.length && <div className="tags">{resource.equipment.map(e => <span className="tag" key={e.pid}>{e.name}</span>)}</div>}
-      {resource.type === 'desk' && <label className="mb-5">Reservation type<select value={basis} disabled={task.busy} onChange={event => setBasis(event.target.value as typeof basis)}><option value="hourly">Hourly</option>{resource.daily_rate != null && <option value="day">Day pass · {money(resource.daily_rate)} ETB</option>}{resource.monthly_rate != null && <option value="month">Month pass · {money(resource.monthly_rate)} ETB</option>}</select></label>}
+      {resource.type === 'desk' && <label className="mb-5">Reservation type<select value={basis} disabled={task.busy || passBusy} onChange={event => setBasis(event.target.value as typeof basis)}><option value="hourly">Hourly</option>{resource.daily_rate != null && <option value="day">Day pass · {money(resource.daily_rate)} ETB</option>}{resource.monthly_rate != null && <option value="month">Month pass · {money(resource.monthly_rate)} ETB</option>}</select></label>}
       {basis === 'hourly' ? <><button type="button" className="text-button mb-3" onClick={() => setWeekly(value => !value)}>{weekly ? 'Hide weekly availability' : 'View weekly availability'}</button>{weekly && <WeeklyAvailability resource={resource} date={date} onChoose={(day, time) => { setDate(day); setStart(time); task.setError(''); }} />}
       <form id="booking-form" className="form-stack" onSubmit={event => {
         event.preventDefault(); if (!ready || !payload) return;
@@ -59,7 +59,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
         </div><ErrorMessage message={quoteError || task.error} />
         <p className="helper">{demo ? 'Demonstration only: no real workspace access or payments. Future reservations can be cancelled from your reservations.' : 'No online payment is collected. Pay the space directly. Future reservations can be cancelled from your reservations.'}</p>
         <button className="button button-dark" disabled={!ready || task.busy}>{task.busy ? 'Reserving…' : 'Confirm reservation'}</button>
-      </form></> : <PassBooking key={basis} resource={resource} basis={basis} demo={demo} onHistory={onHistory} />}
+      </form></> : <PassBooking onBusy={setPassBusy} key={basis} resource={resource} basis={basis} demo={demo} onHistory={onHistory} />}
     </>}
   </Dialog>;
 }
