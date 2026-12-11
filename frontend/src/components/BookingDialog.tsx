@@ -1,3 +1,4 @@
+import { useRealtimeRefresh } from '../realtime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { aborted, api, errorMessage } from '../api';
 import type { Availability, Booking, Quote, Resource } from '../types';
@@ -13,6 +14,9 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
   const [quote, setQuote] = useState<{ key: string; data: Quote } | null>(null), [quoteError, setQuoteError] = useState(''), [quoteLoading, setQuoteLoading] = useState(false);
   const [booked, setBooked] = useState<Booking | null>(null), task = useTask();
   const [basis, setBasis] = useState<'hourly' | 'day' | 'month'>('hourly'), [passBusy, setPassBusy] = useState(false);
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const refresh = () => { setQuote(null); setSlotsLoading(true); setRefreshRevision(value => value + 1); };
+  const connectionStatus = useRealtimeRefresh(booked ? null : 'availability.' + resource.space_pid, refresh);
   const request = useRef({ payload: '', key: '' });
   const payload = useMemo(() => start && start.startsWith(date + 'T') ? interval(resource, start, duration) : null, [resource, date, start, duration]);
   const payloadKey = JSON.stringify(payload);
@@ -23,7 +27,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
       .catch(e => { if (!controller.signal.aborted && !aborted(e)) setSlotsError(errorMessage(e)); })
       .finally(() => { if (!controller.signal.aborted) setSlotsLoading(false); });
     return () => controller.abort();
-  }, [date, resource]);
+  }, [date, resource, refreshRevision]);
   useEffect(() => {
     const controller = new AbortController(); setQuote(null); setQuoteError(''); setQuoteLoading(Boolean(payload));
     if (payload) void api<Quote>('/api/quote', 'POST', payload, controller.signal)
@@ -31,14 +35,15 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
       .catch(e => { if (!controller.signal.aborted && !aborted(e)) setQuoteError(errorMessage(e)); })
       .finally(() => { if (!controller.signal.aborted) setQuoteLoading(false); });
     return () => controller.abort();
-  }, [payload, payloadKey]);
+  }, [payload, payloadKey, refreshRevision]);
   const ready = Boolean(payload && quote && quote.key === payloadKey && !quoteLoading && !slotsLoading);
   return <Dialog title={booked ? 'Your workday is booked.' : resource.name} kicker={booked ? 'YOU’RE ALL SET' : 'MAKE IT YOURS'} onClose={onClose} wide>
     {booked ? <><p className="dialog-description">{booked.resource.name} at {booked.resource.space_name}</p><div className="panel"><p className="mb-3"><strong>{dateLabel(booked.start_datetime)}</strong> · {booked.start_datetime.slice(11)}–{booked.end_datetime.slice(11)} EAT</p><p className="mb-3">{money(booked.total_amount)} ETB · {booked.status}</p><p className="helper">Reference: {booked.booking_reference}</p></div><CalendarLinks booking={booked} /><button className="button button-dark mt-5" onClick={onHistory}>View my reservations</button></> : <>
       <p className="dialog-description">{resource.space_name} · {resource.capacity === 1 ? 'Desk' : `${resource.capacity} people`} · {money(resource.hourly_rate)} ETB/hour<br />All dates and times are in Addis Ababa (EAT, UTC+3).</p>
       {!!resource.equipment.length && <div className="tags">{resource.equipment.map(e => <span className="tag" key={e.pid}>{e.name}</span>)}</div>}
       {resource.type === 'desk' && <label className="mb-5">Reservation type<select value={basis} disabled={task.busy || passBusy} onChange={event => setBasis(event.target.value as typeof basis)}><option value="hourly">Hourly</option>{resource.daily_rate != null && <option value="day">Day pass · {money(resource.daily_rate)} ETB</option>}{resource.monthly_rate != null && <option value="month">Month pass · {money(resource.monthly_rate)} ETB</option>}</select></label>}
-      {basis === 'hourly' ? <><AvailabilityCalendar resource={resource} date={date} selected={start} disabled={task.busy} onChoose={(day, time) => { setDate(day); setStart(time); task.setError(''); }} />
+      <div className="my-3 flex flex-wrap items-center justify-between gap-3"><p className="helper" role="status">{connectionStatus}</p><button type="button" className="button" disabled={task.busy || passBusy} onClick={refresh}>Refresh availability</button></div>
+      {basis === 'hourly' ? <><AvailabilityCalendar revision={refreshRevision} onRefresh={refresh} resource={resource} date={date} selected={start} disabled={task.busy} onChoose={(day, time) => { setDate(day); setStart(time); task.setError(''); }} />
       <form id="booking-form" className="form-stack" onSubmit={event => {
         event.preventDefault(); if (!ready || !payload) return;
         void task.run(async () => {
@@ -60,7 +65,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
         </div><ErrorMessage message={quoteError || task.error} />
         <p className="helper">{demo ? 'Demonstration only: no real workspace access or payments. Future reservations can be cancelled from your reservations.' : 'No online payment is collected. Pay the space directly. Future reservations can be cancelled from your reservations.'}</p>
         <button className="button button-dark" disabled={!ready || task.busy}>{task.busy ? 'Reserving…' : 'Confirm reservation'}</button>
-      </form></> : <PassBooking initialDate={date} onDateChange={day => { setDate(day); setStart(''); }} onBusy={setPassBusy} key={basis} resource={resource} basis={basis} demo={demo} onHistory={onHistory} />}
+      </form></> : <PassBooking refreshRevision={refreshRevision} initialDate={date} onDateChange={day => { setDate(day); setStart(''); }} onBusy={setPassBusy} key={basis} resource={resource} basis={basis} demo={demo} onHistory={onHistory} />}
     </>}
   </Dialog>;
 }
