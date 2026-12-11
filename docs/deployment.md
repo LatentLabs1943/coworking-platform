@@ -25,7 +25,7 @@ Before deployment on Windows, run `powershell.exe -NoProfile -ExecutionPolicy Re
 | CACHE_STORE | database |
 | MAIL_MAILER | brevo after verified HTTPS setup; leave log while disabled |
 
-The image intentionally fails startup without APP_KEY, APP_URL or DB_URL. Startup runs additive migrations, caches configuration/views and execs Apache. Free Render does not offer the paid pre-deploy hook; migrations must therefore remain backward compatible. Health path: `/up`. Do not seed demo accounts in production. Provision the first real administrator through a secure operator terminal using the Artisan command, then add spaces and assign managers from the UI.
+The image intentionally fails startup without APP_KEY, APP_URL or DB_URL. Startup runs additive migrations, caches configuration/views and execs Supervisor. Nginx serves public port80 and proxies HTTP to Apache on loopback8081 and WebSockets to Reverb on loopback8080. See [self-hosted real-time setup](realtime.md). Free Render does not offer the paid pre-deploy hook; migrations must therefore remain backward compatible. Health path: `/up`. Do not seed demo accounts in production. Provision the first real administrator through a secure operator terminal using the Artisan command, then add spaces and assign managers from the UI.
 
 For a deployment without a remote shell, use a one-time **local operator** invocation of the same Artisan command with a dedicated, temporary untracked environment file pointing to the deployment database. Do not pass credentials as arguments; remove that local file when provisioning is complete. Keep APP_KEY consistent with the service. Do not expose an administrator bootstrap endpoint.
 
