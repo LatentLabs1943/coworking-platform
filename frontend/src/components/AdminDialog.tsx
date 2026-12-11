@@ -5,7 +5,7 @@ import { values } from '../utils';
 import { Dialog, ErrorMessage, Pagination, useTask } from './common';
 
 interface MailItem { pid: string; recipient: string; event: string; status: 'pending' | 'failed' | 'sent' | 'superseded'; attempts: number; reference: string }
-export function AdminDialog({ mode, user, onClose, onChanged }: { mode: 'accounts' | 'mail'; user: User; onClose: () => void; onChanged: () => void }) {
+export function AdminDialog({ mode, user, onClose, onChanged, embedded = false }: { embedded?: boolean; mode: 'accounts' | 'mail'; user: User; onClose: () => void; onChanged: () => void }) {
   const [page, setPage] = useState(1), [revision, setRevision] = useState(0), [search, setSearch] = useState(''), [busy, setBusy] = useState(true), [error, setError] = useState('');
   const [accounts, setAccounts] = useState<Page<User> | null>(null), [mail, setMail] = useState<(Page<MailItem> & { enabled: boolean }) | null>(null), [edit, setEdit] = useState<User | null>(null), [retry, setRetry] = useState<MailItem | null>(null), task = useTask();
   useEffect(() => {
@@ -16,7 +16,8 @@ export function AdminDialog({ mode, user, onClose, onChanged }: { mode: 'account
     return () => controller.abort();
   }, [mode, page, revision, search]);
   function changed() { setRevision(value => value + 1); onChanged(); }
-  return <Dialog title={mode === 'accounts' ? 'People behind the work.' : 'Reservation email delivery.'} kicker="ADMINISTRATOR" onClose={onClose}>
+  const title = mode === 'accounts' ? 'People behind the work.' : 'Reservation email delivery.';
+  const content = <>
     <ErrorMessage message={error} />{busy && <p className="helper" role="status">Refreshing…</p>}
     {mode === 'accounts' ? <>
       <p className="dialog-description">Create accounts and manage their roles. Privilege changes require your current password. Reassign a manager’s spaces before removing their management access.</p>
@@ -38,5 +39,6 @@ export function AdminDialog({ mode, user, onClose, onChanged }: { mode: 'account
       {retry && <form className="form-stack mt-5" onSubmit={event => { event.preventDefault(); const data = values(event.currentTarget); void task.run(async () => { const result = await api<MailItem>(`/api/admin/booking-mail/${retry.pid}/retry`, 'POST', data); setRetry(null); changed(); if (result.status === 'failed') task.setError('The provider did not accept this message. The reservation is unaffected.'); }); }}><p className="helper">Retry {retry.event} for {retry.reference} to {retry.recipient}. Provider retries can result in a duplicate if an earlier acceptance was not acknowledged.</p><label>Your current administrator password<input name="current_password" type="password" autoComplete="current-password" required /></label><button className="button button-dark" disabled={task.busy}>Confirm email retry</button><button type="button" className="text-button" onClick={() => setRetry(null)}>Keep unsent</button></form>}
     </>}
     <ErrorMessage message={task.error} />
-  </Dialog>;
+  </>;
+  return embedded ? <section className="panel"><p className="eyebrow text-purple">ADMINISTRATOR</p><h1 className="page-title mb-6">{title}</h1>{content}</section> : <Dialog title={title} kicker="ADMINISTRATOR" onClose={onClose}>{content}</Dialog>;
 }
