@@ -44,6 +44,7 @@ class BookingService
                 'request_key' => $input['request_key'], 'payload_hash' => $hash,
             ])->load('bookable.space');
             app(BookingMailDelivery::class)->record($booking, 'confirmed');
+            app(RealtimeUpdates::class)->resource($asset, $user);
             return $booking;
         }, 5);
     }
@@ -62,6 +63,7 @@ class BookingService
             abort_if($booking->start_datetime->lte(now()) || $booking->status->value === 'completed', 409, 'Only future reservations can be cancelled.');
             $booking->update(['status' => 'cancelled', 'cancelled_at' => now()]);
             app(BookingMailDelivery::class)->record($booking, 'cancelled');
+            app(RealtimeUpdates::class)->resource($asset, $booking->user);
             return $booking->load('bookable.space');
         }, 5);
     }

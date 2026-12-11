@@ -55,12 +55,14 @@ class SpaceController extends Controller
             $s->fill(collect($data)->except(['amenities','manager_pid'])->all())->save();
             if(array_key_exists('amenities',$data)) $s->amenities()->sync(\App\Models\Amenity::whereIn('pid',$data['amenities'])->pluck('id'));
         });
+        app(\App\Services\RealtimeUpdates::class)->space($s->fresh());
         return response()->json(Presenter::space($s->fresh(),$r->user()),$status);
     }
     public function destroy(Request $r,string $pid)
     {
         $s=Space::where('pid',$pid)->firstOrFail(); Access::manage($r->user(),$s);
         $s->update(['status'=>'inactive']);
+        app(\App\Services\RealtimeUpdates::class)->space($s->fresh());
         return response()->noContent();
     }
 }

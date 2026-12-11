@@ -32,6 +32,7 @@ class MaintenanceController extends Controller
             DB::table($asset->getTable())->where('id', $asset->id)->update(['name' => DB::raw('name')]);
             abort_if($service->conflicts($asset, $start, $end), 409, 'Existing reservations overlap this maintenance period. Resolve them before scheduling maintenance.');
             abort_if($service->maintenanceConflict($asset, $start, $end), 409, 'A maintenance period already covers some of these hours.');
+            app(\App\Services\RealtimeUpdates::class)->resource($asset);
             return $asset->maintenancePeriods()->create(['starts_at' => $start->utc(), 'ends_at' => $end->utc(), 'reason' => $data['reason'], 'created_by' => $request->user()->id]);
         }, 5);
         return response()->json($this->present($period), 201);
@@ -44,7 +45,10 @@ class MaintenanceController extends Controller
             $asset = $period->resource;
             DB::table($asset->getTable())->where('id', $asset->id)->update(['name' => DB::raw('name')]);
             $period->refresh();
-            if (!$period->cancelled_at) $period->update(['cancelled_at' => now()]);
+            if (!$period->cancelled_at) {
+                $period->update(['cancelled_at' => now()]);
+                app(\App\Services\RealtimeUpdates::class)->resource($asset);
+            }
         }, 5);
         return response()->json($this->present($period->fresh()));
     }
