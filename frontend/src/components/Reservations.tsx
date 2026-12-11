@@ -1,3 +1,4 @@
+import { CalendarLinks } from './CalendarLinks';
 import { useEffect, useState } from 'react';
 import { aborted, api, errorMessage } from '../api';
 import type { Booking, Page, User } from '../types';
@@ -18,7 +19,7 @@ export function Reservations({ user, spacePid, revision, onLogin, onCancel }: { 
   if (!user) return <div className="empty"><h3>Your next workday is waiting.</h3><p>Sign in to see and manage your reservations.</p><button className="button button-dark" onClick={onLogin}>Sign in</button></div>;
   return <div aria-busy={busy}><ErrorMessage message={error} />{busy && !result && <p role="status">Loading reservations…</p>}
     {result?.data.map(b => <article key={b.pid} className="mb-4 flex flex-wrap items-center gap-3 rounded-[10px] border border-line border-l-4 border-l-purple bg-white p-[19px] sm:flex-nowrap sm:gap-[25px] sm:p-6">
-      <div className="basis-full sm:flex-1 sm:basis-0"><h3 className="mb-2">{b.resource.name}</h3><p className="mb-1.5">{b.resource.space_name} · {dateLabel(b.start_datetime)}</p><p className="mb-1.5">{b.start_datetime.slice(11)}–{b.rate_basis && b.rate_basis !== 'hourly' ? dateLabel(b.end_datetime) + ' ' : ''}{b.end_datetime.slice(11)} EAT · {money(b.total_amount)} ETB</p><span className="helper">{b.booking_reference}</span>{b.notes && <p className="helper">{b.notes}</p>}</div><span className="status">{b.status}{b.rate_basis && b.rate_basis !== 'hourly' ? ` · ${b.rate_basis} pass` : ''}</span>{b.can_cancel && <button className="button ml-auto" disabled={busy} onClick={() => onCancel(b)}>Cancel reservation</button>}
+      <div className="basis-full sm:flex-1 sm:basis-0"><h3 className="mb-2">{b.resource.name}</h3><p className="mb-1.5">{b.resource.space_name} · {dateLabel(b.start_datetime)}</p><p className="mb-1.5">{b.start_datetime.slice(11)}–{b.rate_basis && b.rate_basis !== 'hourly' ? dateLabel(b.end_datetime) + ' ' : ''}{b.end_datetime.slice(11)} EAT · {money(b.total_amount)} ETB</p><span className="helper">{b.booking_reference}</span>{b.notes && <p className="helper">{b.notes}</p>}<CalendarLinks booking={b} /></div><span className="status">{b.status}{b.rate_basis && b.rate_basis !== 'hourly' ? ` · ${b.rate_basis} pass` : ''}</span>{b.can_cancel && <button className="button ml-auto" disabled={busy} onClick={() => onCancel(b)}>Cancel reservation</button>}
     </article>)}
     {!busy && !error && result && !result.data.length && <div className="empty"><h3>No reservations yet.</h3><p>{spacePid ? 'Reservations for this space will appear here.' : 'Find a space and make room for your next good workday.'}</p></div>}
     {result && <Pagination page={result.current_page} last={result.last_page} onPage={setPage} busy={busy} />}
