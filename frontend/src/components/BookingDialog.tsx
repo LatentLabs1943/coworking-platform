@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { aborted, api, errorMessage } from '../api';
 import type { Availability, Booking, Quote, Resource } from '../types';
 import { dateLabel, eatDate, interval, money } from '../utils';
-import { WeeklyAvailability } from './WeeklyAvailability';
+import { AvailabilityCalendar } from './AvailabilityCalendar';
+import { CalendarLinks } from './CalendarLinks';
 import { PassBooking } from './PassBooking';
 import { Dialog, ErrorMessage, useTask } from './common';
 
@@ -11,7 +12,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
   const [availability, setAvailability] = useState<Availability | null>(null), [slotsLoading, setSlotsLoading] = useState(true), [slotsError, setSlotsError] = useState('');
   const [quote, setQuote] = useState<{ key: string; data: Quote } | null>(null), [quoteError, setQuoteError] = useState(''), [quoteLoading, setQuoteLoading] = useState(false);
   const [booked, setBooked] = useState<Booking | null>(null), task = useTask();
-  const [basis, setBasis] = useState<'hourly' | 'day' | 'month'>('hourly'), [weekly, setWeekly] = useState(false), [passBusy, setPassBusy] = useState(false);
+  const [basis, setBasis] = useState<'hourly' | 'day' | 'month'>('hourly'), [passBusy, setPassBusy] = useState(false);
   const request = useRef({ payload: '', key: '' });
   const payload = useMemo(() => start && start.startsWith(date + 'T') ? interval(resource, start, duration) : null, [resource, date, start, duration]);
   const payloadKey = JSON.stringify(payload);
@@ -32,12 +33,12 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
     return () => controller.abort();
   }, [payload, payloadKey]);
   const ready = Boolean(payload && quote && quote.key === payloadKey && !quoteLoading && !slotsLoading);
-  return <Dialog title={booked ? 'Your workday is booked.' : resource.name} kicker={booked ? 'YOU’RE ALL SET' : 'MAKE IT YOURS'} onClose={onClose}>
-    {booked ? <><p className="dialog-description">{booked.resource.name} at {booked.resource.space_name}</p><div className="panel"><p className="mb-3"><strong>{dateLabel(booked.start_datetime)}</strong> · {booked.start_datetime.slice(11)}–{booked.end_datetime.slice(11)} EAT</p><p className="mb-3">{money(booked.total_amount)} ETB · {booked.status}</p><p className="helper">Reference: {booked.booking_reference}</p></div><button className="button button-dark" onClick={onHistory}>View my reservations</button></> : <>
+  return <Dialog title={booked ? 'Your workday is booked.' : resource.name} kicker={booked ? 'YOU’RE ALL SET' : 'MAKE IT YOURS'} onClose={onClose} wide>
+    {booked ? <><p className="dialog-description">{booked.resource.name} at {booked.resource.space_name}</p><div className="panel"><p className="mb-3"><strong>{dateLabel(booked.start_datetime)}</strong> · {booked.start_datetime.slice(11)}–{booked.end_datetime.slice(11)} EAT</p><p className="mb-3">{money(booked.total_amount)} ETB · {booked.status}</p><p className="helper">Reference: {booked.booking_reference}</p></div><CalendarLinks booking={booked} /><button className="button button-dark mt-5" onClick={onHistory}>View my reservations</button></> : <>
       <p className="dialog-description">{resource.space_name} · {resource.capacity === 1 ? 'Desk' : `${resource.capacity} people`} · {money(resource.hourly_rate)} ETB/hour<br />All dates and times are in Addis Ababa (EAT, UTC+3).</p>
       {!!resource.equipment.length && <div className="tags">{resource.equipment.map(e => <span className="tag" key={e.pid}>{e.name}</span>)}</div>}
       {resource.type === 'desk' && <label className="mb-5">Reservation type<select value={basis} disabled={task.busy || passBusy} onChange={event => setBasis(event.target.value as typeof basis)}><option value="hourly">Hourly</option>{resource.daily_rate != null && <option value="day">Day pass · {money(resource.daily_rate)} ETB</option>}{resource.monthly_rate != null && <option value="month">Month pass · {money(resource.monthly_rate)} ETB</option>}</select></label>}
-      {basis === 'hourly' ? <><button type="button" className="text-button mb-3" onClick={() => setWeekly(value => !value)}>{weekly ? 'Hide weekly availability' : 'View weekly availability'}</button>{weekly && <WeeklyAvailability resource={resource} date={date} onChoose={(day, time) => { setDate(day); setStart(time); task.setError(''); }} />}
+      {basis === 'hourly' ? <><AvailabilityCalendar resource={resource} date={date} selected={start} disabled={task.busy} onChoose={(day, time) => { setDate(day); setStart(time); task.setError(''); }} />
       <form id="booking-form" className="form-stack" onSubmit={event => {
         event.preventDefault(); if (!ready || !payload) return;
         void task.run(async () => {

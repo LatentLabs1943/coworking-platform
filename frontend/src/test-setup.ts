@@ -4,4 +4,4 @@ import { afterEach, vi } from 'vitest';
 
 HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
 HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { window.history.replaceState({}, '', '/'); cleanup(); vi.unstubAllGlobals(); });
