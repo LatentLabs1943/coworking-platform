@@ -1,3 +1,4 @@
+import { RealtimeProvider } from './realtime';
 import { Landing } from './components/Landing';
 import { AdminWorkspace } from './components/AdminWorkspace';
 import { useEffect, useRef, useState } from 'react';
@@ -39,7 +40,7 @@ export function App() {
   function book(resource: Resource) { setModal(session?.user ? { kind: 'booking', resource } : { kind: 'auth', mode: 'login', pending: resource }); }
   const manager = session?.user && ['admin', 'space_manager'].includes(session.user.role);
   if (!session) return <main className="mx-auto max-w-[1180px] p-8"><a href="/" className="text-xl font-bold">co. COWORKING</a>{error ? <><ErrorMessage message={error} /><button className="button" onClick={() => setRetry(value => value + 1)}>Try again</button></> : <p role="status" className="mt-8">Making room for your next workday…</p>}</main>;
-  return <>
+  return <RealtimeProvider userPid={session.user?.pid || null} config={session.realtime}><>
     <a className="fixed -top-20 left-4 z-50 rounded-lg bg-ink p-3 text-white focus:top-4" href="#main">Skip to content</a>
     <header className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-4 px-[5%] py-6 min-[1001px]:flex-nowrap">
       <a href="/" aria-label="Coworking home" className="flex items-center gap-3 font-display text-[15px] font-bold tracking-wider"><span className="grid size-[42px] place-items-center rounded-xl bg-purple text-[24px] tracking-normal text-white">co.</span><span>COWORKING<small className="mt-1 block text-[8px] tracking-[1.5px] text-muted">ROOM FOR GOOD WORK.</small></span></a>
@@ -67,5 +68,5 @@ export function App() {
     {modal?.kind === 'space' && <SpaceForm space={modal.space} admin={session.user?.role === 'admin'} managers={modal.catalog.managers} amenities={modal.catalog.amenities} onClose={close} onSaved={saved} />}
     {modal?.kind === 'resource' && <ResourceForm space={modal.space} type={modal.type} resource={modal.resource} equipment={modal.catalog.equipment} onClose={close} onSaved={saved} />}
     {modal?.kind === 'taxonomy' && <TaxonomyDialog kind={modal.taxonomy} initialItems={modal.catalog[modal.taxonomy]} onClose={close} onChanged={changed} />}
-  </>;
+  </></RealtimeProvider>;
 }

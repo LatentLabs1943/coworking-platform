@@ -1,6 +1,6 @@
 export type Role = 'member' | 'space_manager' | 'admin';
 export interface User { pid: string; name: string; email: string; role: Role }
-export interface Bootstrap { csrf_token: string; user: User | null; demo_catalog: boolean; recovery_enabled: boolean }
+export interface Bootstrap { realtime?: { key: string; cluster: string } | null; csrf_token: string; user: User | null; demo_catalog: boolean; recovery_enabled: boolean }
 export type ResourceType = 'desk' | 'meeting_room';
 export interface Facility { pid: string; name: string; description?: string | null }
 export interface Resource {
