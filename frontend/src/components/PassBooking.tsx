@@ -5,20 +5,20 @@ import type { Booking, PassQuote, Resource } from '../types';
 import { dateLabel, eatDate, money } from '../utils';
 import { ErrorMessage, useTask } from './common';
 
-export function PassBooking({ resource, basis, demo, onHistory, onBusy, initialDate, onDateChange }: { resource: Resource; basis: 'day' | 'month'; demo: boolean; onHistory: () => void; onBusy?: (busy: boolean) => void; initialDate?: string; onDateChange?: (date: string) => void }) {
-  const [date, setDate] = useState(initialDate || eatDate), [notes, setNotes] = useState(''), [quote, setQuote] = useState<{ key: string; value: PassQuote } | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [booked, setBooked] = useState<Booking | null>(null);
+export function PassBooking({ resource, basis, demo, onHistory, onBusy, initialDate, onDateChange, refreshRevision = 0 }: { refreshRevision?: number; resource: Resource; basis: 'day' | 'month'; demo: boolean; onHistory: () => void; onBusy?: (busy: boolean) => void; initialDate?: string; onDateChange?: (date: string) => void }) {
+  const [date, setDate] = useState(initialDate || eatDate), [notes, setNotes] = useState(''), [quote, setQuote] = useState<{ key: string; revision: number; value: PassQuote } | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [booked, setBooked] = useState<Booking | null>(null);
   const task = useTask(), request = useRef({ payload: '', key: '' });
   useEffect(() => { onBusy?.(task.busy); }, [task.busy, onBusy]);
   const payload = { type: 'desk', resource_pid: resource.pid, rate_basis: basis, date }, key = JSON.stringify(payload);
   useEffect(() => {
     const controller = new AbortController(); setQuote(null); setLoading(true); setError('');
     void api<PassQuote>('/api/pass-quote', 'POST', JSON.parse(key), controller.signal)
-      .then(value => { if (!controller.signal.aborted) setQuote({ key, value }); })
+      .then(value => { if (!controller.signal.aborted) setQuote({ key, revision: refreshRevision, value }); })
       .catch(e => { if (!controller.signal.aborted && !aborted(e)) setError(errorMessage(e)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [key]);
-  const ready = quote?.key === key && !loading;
+  }, [key, refreshRevision]);
+  const ready = quote?.key === key && quote?.revision === refreshRevision && !loading;
   if (booked) return <div className="panel"><h3>Your desk pass is booked.</h3><p className="mb-3">{dateLabel(booked.start_datetime)} – {dateLabel(booked.end_datetime)}<br />{money(booked.total_amount)} ETB · {booked.rate_basis} pass</p><p className="helper mb-4">Reference: {booked.booking_reference}</p><CalendarLinks booking={booked} /><button className="button button-dark mt-4" onClick={onHistory}>View my reservations</button></div>;
   return <form className="form-stack" onSubmit={event => {
     event.preventDefault(); if (!ready) return;
