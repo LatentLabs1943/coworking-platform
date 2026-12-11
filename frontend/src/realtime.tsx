@@ -4,16 +4,16 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { api } from './api';
 
-export interface RealtimeConfig { key: string; cluster: string }
+export interface RealtimeConfig { key: string; host: string; port: number; scheme: 'http' | 'https' }
 interface Listener { changed: () => void; status: (ready: boolean) => void }
 export function createRealtimeClient(config: RealtimeConfig) {
-  const pusher = new Pusher(config.key, { cluster: config.cluster, forceTLS: true, enabledTransports: ['ws', 'wss'], disableStats: true,
+  const pusher = new Pusher(config.key, { cluster: 'mt1', wsHost: config.host, wsPort: config.port, wssPort: config.port, forceTLS: config.scheme === 'https', enabledTransports: ['ws', 'wss'], disableStats: true,
     channelAuthorization: { customHandler: ({ socketId, channelName }, callback) => {
       void api<{ auth: string }>('/api/realtime/auth', 'POST', { socket_id: socketId, channel_name: channelName })
         .then(data => callback(null, data)).catch(() => callback(new Error('Channel authorization unavailable.'), null));
     } },
   });
-  const echo = new Echo({ broadcaster: 'pusher', key: config.key, client: pusher, withoutInterceptors: true });
+  const echo = new Echo({ broadcaster: 'reverb', key: config.key, client: pusher, withoutInterceptors: true });
   const channels = new Map<string, { listeners: Set<Listener>; ready: boolean }>();
   const stateChanged = ({ current }: { current: string }) => {
     if (current !== 'connected') channels.forEach(entry => { entry.ready = false; entry.listeners.forEach(listener => listener.status(false)); });
@@ -39,14 +39,14 @@ type Client = ReturnType<typeof createRealtimeClient>;
 const Realtime = createContext<Client | null>(null);
 export function RealtimeProvider({ userPid, config, children }: { userPid: string | null; config?: RealtimeConfig | null; children: ReactNode }) {
   const [current, setCurrent] = useState<{ owner: string; client: Client } | null>(null);
-  const key = config?.key, cluster = config?.cluster;
+  const key = config?.key, host = config?.host, port = config?.port, scheme = config?.scheme;
   useEffect(() => {
-    if (!userPid || !key || !cluster) { setCurrent(null); return; }
+    if (!userPid || !key || !host || !port || !scheme) { setCurrent(null); return; }
     let client: Client;
-    try { client = createRealtimeClient({ key, cluster }); } catch { setCurrent(null); return; }
+    try { client = createRealtimeClient({ key, host, port, scheme }); } catch { setCurrent(null); return; }
     setCurrent({ owner: userPid, client });
     return () => client.disconnect();
-  }, [userPid, key, cluster]);
+  }, [userPid, key, host, port, scheme]);
   return <Realtime.Provider value={current?.owner === userPid && key ? current.client : null}>{children}</Realtime.Provider>;
 }
 

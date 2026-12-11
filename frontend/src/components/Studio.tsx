@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { aborted, api, errorMessage } from '../api';
 import type { Booking, Facility, Manager, Page, Resource, ResourceType, Space, Taxonomy, User } from '../types';
 import { money } from '../utils';
-import { ErrorMessage, HoursList } from './common';
+import { ErrorMessage, HoursList, useTask } from './common';
 import { Reservations } from './Reservations';
 
 export interface StudioCatalog { amenities: Facility[]; equipment: Facility[]; managers: Manager[] }
@@ -13,6 +13,7 @@ export function Studio({ user, revision, onSpace, onResource, onTaxonomy, onCanc
   onResource: (space: Space, type: ResourceType, resource: Resource | undefined, catalog: StudioCatalog) => void;
   onTaxonomy: (kind: Taxonomy, catalog: StudioCatalog) => void; onCancel: (booking: Booking) => void;
 }) {
+  const diagnostic = useTask(), [probeNotice, setProbeNotice] = useState('');
   const [spaces, setSpaces] = useState<Space[]>([]), [selected, setSelected] = useState(''), [catalog, setCatalog] = useState<StudioCatalog>({ amenities: [], equipment: [], managers: [] });
   const [busy, setBusy] = useState(true), [error, setError] = useState('');
   const [liveRevision, setLiveRevision] = useState(0);
@@ -34,7 +35,7 @@ export function Studio({ user, revision, onSpace, onResource, onTaxonomy, onCanc
   }, [user, revision, liveRevision]);
   const space = spaces.find(s => s.pid === selected) || spaces[0];
   return <section id="manage-view"><div className="section-heading"><div><p className="eyebrow">BEHIND THE GOOD WORK</p><h1 className="page-title">Studio desk.</h1></div>{user.role === 'admin' && <button className="button button-dark" disabled={busy} onClick={() => onSpace(undefined, catalog)}>New space</button>}</div>
-    <p className="helper mb-3" role="status">{liveStatus}</p><ErrorMessage message={error} />{busy && <p className="helper" role="status">Refreshing your studio…</p>}
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><p className="helper" role="status">{liveStatus}</p>{user.role === 'admin' && <button className="button" disabled={!space || diagnostic.busy} onClick={() => void diagnostic.run(async () => { setProbeNotice(''); await api('/api/admin/realtime/probe', 'POST', { space_pid: space!.pid }); setProbeNotice('Test refresh signal accepted. No reservation or email was created.'); })}>{diagnostic.busy ? 'Checking live updates…' : 'Test live updates'}</button>}</div><ErrorMessage message={diagnostic.error} /><p className="helper" role="status">{probeNotice}</p><ErrorMessage message={error} />{busy && <p className="helper" role="status">Refreshing your studio…</p>}
     <label className="mb-[25px] max-w-[460px]">Your space<select value={space?.pid || ''} disabled={busy || !spaces.length} onChange={e => setSelected(e.target.value)}>{!spaces.length && <option value="">No assigned spaces</option>}{spaces.map(s => <option key={s.pid} value={s.pid}>{s.name} · {s.status}</option>)}</select></label>
     {space ? <div aria-busy={busy}><div className="my-5 flex flex-wrap gap-3"><button className="button button-dark" disabled={busy} onClick={() => onSpace(space, catalog)}>Edit space &amp; hours</button><button className="button" disabled={busy} onClick={() => onResource(space, 'desk', undefined, catalog)}>Add desk</button><button className="button" disabled={busy} onClick={() => onResource(space, 'meeting_room', undefined, catalog)}>Add meeting room</button></div>
       <div className="grid gap-5 min-[1001px]:grid-cols-2"><div className="panel"><h3>Resources &amp; rates</h3>{space.resources.map(a => <div className="resource-row flex-wrap" key={a.pid}><div className="min-w-0 flex-1"><h4>{a.name}</h4><span className="helper">{a.status.replaceAll('_', ' ')} · {a.capacity} {a.capacity === 1 ? 'person' : 'people'}<br />{money(a.hourly_rate)} ETB / hour{a.daily_rate != null && <><br />{money(a.daily_rate)} ETB / day</>}{a.monthly_rate != null && <><br />{money(a.monthly_rate)} ETB / month</>}</span></div><button className="button" disabled={busy} onClick={() => onResource(space, a.type, a, catalog)}>Edit</button><button className="button" disabled={busy} onClick={() => onMaintenance(a)}>Maintenance</button></div>)}{!space.resources.length && <p className="helper">Add your first desk or room.</p>}</div>
