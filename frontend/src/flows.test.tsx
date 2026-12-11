@@ -34,6 +34,7 @@ describe('member journeys', () => {
       throw new Error('Unexpected request ' + path);
     });
     vi.stubGlobal('fetch', fetcher); const user = userEvent.setup(); render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Find your workspace' }));
     await user.click(await screen.findByRole('button', { name: 'View times' }));
     await user.type(screen.getByLabelText('Email'), member.email); await user.type(screen.getByLabelText('Password'), 'test-password');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Sign in$/ }));
@@ -62,13 +63,13 @@ describe('member journeys', () => {
 
   it('invalidates the selected time when the workday changes and ignores old availability', async () => {
     const pending: ((value: Response) => void)[] = [];
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => pending.push(resolve))));
+    vi.stubGlobal('fetch', vi.fn((path: string) => path.startsWith('/api/availability/week') ? Promise.resolve(response({ days: [] })) : new Promise<Response>(resolve => pending.push(resolve))));
     render(<BookingDialog resource={resource} demo onClose={() => {}} onHistory={() => {}} />);
     const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Addis_Ababa' });
     fireEvent.change(screen.getByLabelText('Your workday'), { target: { value: tomorrow } });
     await waitFor(() => expect(pending).toHaveLength(2));
     await act(async () => { pending[1](response({ slots: [] })); pending[0](response(slots())); });
-    expect(await screen.findByText(/No opening hours remain/)).toBeVisible(); expect(screen.queryByRole('button', { name: '08:00 available' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/No opening hours remain on this date/)).toBeVisible(); expect(screen.queryByRole('button', { name: '08:00 available' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirm reservation' })).toBeDisabled();
   });
 
