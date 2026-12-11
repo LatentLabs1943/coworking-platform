@@ -15,14 +15,14 @@ export function useTask() {
   return { busy, error, run, setError };
 }
 export function ErrorMessage({ message }: { message: string }) { return <p className="form-error" role="alert">{message}</p>; }
-export function Dialog({ title, kicker = 'COWORKING', onClose, children }: { title: string; kicker?: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, kicker = 'COWORKING', onClose, children, wide = false }: { wide?: boolean; title: string; kicker?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = ref.current!; dialog.showModal();
     return () => { if (dialog.open) dialog.close(); if (opener?.isConnected) opener.focus(); };
   }, []);
-  return <dialog className="m-auto max-h-[90dvh] w-[calc(100%_-_28px)] max-w-[620px] overflow-auto rounded-2xl border border-line bg-white p-[22px] text-ink shadow-[0_30px_100px_#24203333] backdrop:bg-[#19122699] backdrop:backdrop-blur-[3px] sm:p-7" ref={ref} id="modal" aria-labelledby="modal-title" onClose={onClose}>
+  return <dialog className="m-auto max-h-[90dvh] w-[calc(100%_-_28px)] overflow-auto rounded-2xl border border-line bg-white p-[22px] text-ink shadow-[0_30px_100px_#24203333] backdrop:bg-[#19122699] backdrop:backdrop-blur-[3px] sm:p-7" style={{ maxWidth: wide ? 1080 : 620 }} ref={ref} id="modal" aria-labelledby="modal-title" onClose={onClose}>
     <div className="mb-3 flex items-center justify-between"><p className="eyebrow mb-0 text-purple">{kicker}</p><button type="button" className="icon-button" onClick={onClose} aria-label="Close dialog">✕</button></div>
     <h2 id="modal-title">{title}</h2>{children}
   </dialog>;
