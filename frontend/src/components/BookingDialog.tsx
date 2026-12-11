@@ -42,7 +42,7 @@ export function BookingDialog({ resource, demo, onClose, onHistory }: { resource
       <p className="dialog-description">{resource.space_name} · {resource.capacity === 1 ? 'Desk' : `${resource.capacity} people`} · {money(resource.hourly_rate)} ETB/hour<br />All dates and times are in Addis Ababa (EAT, UTC+3).</p>
       {!!resource.equipment.length && <div className="tags">{resource.equipment.map(e => <span className="tag" key={e.pid}>{e.name}</span>)}</div>}
       {resource.type === 'desk' && <label className="mb-5">Reservation type<select value={basis} disabled={task.busy || passBusy} onChange={event => setBasis(event.target.value as typeof basis)}><option value="hourly">Hourly</option>{resource.daily_rate != null && <option value="day">Day pass · {money(resource.daily_rate)} ETB</option>}{resource.monthly_rate != null && <option value="month">Month pass · {money(resource.monthly_rate)} ETB</option>}</select></label>}
-      <p className="helper" role="status">{connectionStatus}</p>
+      <div className="my-3 flex flex-wrap items-center justify-between gap-3"><p className="helper" role="status">{connectionStatus}</p><button type="button" className="button" disabled={task.busy || passBusy} onClick={refresh}>Refresh availability</button></div>
       {basis === 'hourly' ? <><AvailabilityCalendar revision={refreshRevision} onRefresh={refresh} resource={resource} date={date} selected={start} disabled={task.busy} onChoose={(day, time) => { setDate(day); setStart(time); task.setError(''); }} />
       <form id="booking-form" className="form-stack" onSubmit={event => {
         event.preventDefault(); if (!ready || !payload) return;
