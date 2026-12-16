@@ -66,7 +66,8 @@ class PolarBillingEvents
             if ($software) {
                 $membership = SoftwareSubscription::firstOrCreate(['provider'=>'polar','provider_id'=>$remoteSubscriptionId],['user_id'=>$user->id,'origin_order_id'=>$order->id]);
                 abort_unless($membership->user_id === $user->id && $membership->origin_order_id === $order->id,400,'Subscription owner or original invoice mismatch.');
-                $modified = $this->date($state['modified_at'] ?? null);
+                // An unmodified Polar subscription has a null modified_at.
+                $modified = $this->date($state['modified_at'] ?? $state['created_at'] ?? null);
                 $end = $this->date($state['current_period_end'] ?? null);
                 $start = $this->date($state['current_period_start'] ?? null);
                 abort_unless($start->lt($end) && $start->lte(now()->addMinutes(5)) && $modified->lte(now()->addMinutes(5)) && $end->lte($start->addMonthNoOverflow()->addDays(2)),503,'Subscription period could not be verified.');
