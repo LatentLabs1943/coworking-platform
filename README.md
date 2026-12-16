@@ -33,6 +33,8 @@ DemoSeeder refuses to run outside local/testing. Re-running it retains existing 
 
 ## What works
 
+- A consent-based [space guide and reviewed listing drafts](docs/ai-guide.md) at `/guide`. The guide returns original published source cards selected by AI; operators review/edit/copy drafts without automatic publishing. Reference cards work without an AI key. Live inference requires a dedicated billing-disabled Gemini Free project and explicit activation; secrets never enter the frontend.
+
 - Search by space/neighborhood, desk/room and capacity; inspect opening hours and facilities.
 - Cookie session registration/sign-in/sign-out, throttled login, CSRF protection and password reset screens. No browser bearer tokens are stored. Live delivery requires verified HTTPS email configuration; local mail is logged while delivery is disabled.
 - Availability by date, accessible start-time buttons, duration selection, server quotes, confirmation, private reservation history and cancellation.
