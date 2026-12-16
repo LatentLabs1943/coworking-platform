@@ -13,8 +13,8 @@ Route::get('/amenities',[TaxonomyController::class,'index']);
 Route::get('/equipment',[TaxonomyController::class,'index']);
 Route::middleware('auth:sanctum')->group(function(){
     Route::get('/bookings/{pid}/payment', [\App\Http\Controllers\PaymentController::class, 'show']);
-    Route::post('/bookings/{pid}/payment', [\App\Http\Controllers\PaymentController::class, 'open'])->middleware('throttle:10,1');
-    Route::post('/payments/{pid}/telebirr', [\App\Http\Controllers\PaymentController::class, 'verify'])->middleware('throttle:3,1');
+    Route::post('/bookings/{pid}/payment', [\App\Http\Controllers\PaymentController::class, 'open'])->middleware('throttle:payment-orders');
+    Route::post('/payments/{pid}/telebirr', [\App\Http\Controllers\PaymentController::class, 'verify'])->middleware('throttle:receipt-verification');
     Route::post('/realtime/auth', \App\Http\Controllers\RealtimeController::class)->middleware('throttle:60,1');
     Route::post('/admin/realtime/probe', [\App\Http\Controllers\RealtimeController::class, 'probe'])->middleware('throttle:3,1');
     Route::get('/user',fn(Request $r)=>$r->user()->only(['pid','name','email','role']));
