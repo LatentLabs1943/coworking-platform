@@ -1,3 +1,4 @@
+import { CalendarLinks } from './CalendarLinks';
 import { useEffect, useRef, useState } from 'react';
 import { aborted, api, errorMessage } from '../api';
 import type { Booking, PassQuote, Resource } from '../types';
@@ -18,7 +19,7 @@ export function PassBooking({ resource, basis, demo, onHistory, onBusy, initialD
     return () => controller.abort();
   }, [key]);
   const ready = quote?.key === key && !loading;
-  if (booked) return <div className="panel"><h3>Your desk pass is booked.</h3><p className="mb-3">{dateLabel(booked.start_datetime)} – {dateLabel(booked.end_datetime)}<br />{money(booked.total_amount)} ETB · {booked.rate_basis} pass</p><p className="helper mb-4">Reference: {booked.booking_reference}</p><button className="button button-dark" onClick={onHistory}>View my reservations</button></div>;
+  if (booked) return <div className="panel"><h3>Your desk pass is booked.</h3><p className="mb-3">{dateLabel(booked.start_datetime)} – {dateLabel(booked.end_datetime)}<br />{money(booked.total_amount)} ETB · {booked.rate_basis} pass</p><p className="helper mb-4">Reference: {booked.booking_reference}</p><CalendarLinks booking={booked} /><button className="button button-dark mt-4" onClick={onHistory}>View my reservations</button></div>;
   return <form className="form-stack" onSubmit={event => {
     event.preventDefault(); if (!ready) return;
     void task.run(async () => {

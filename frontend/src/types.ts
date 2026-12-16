@@ -24,7 +24,7 @@ export interface Booking {
   pid: string; booking_reference: string; resource: Resource; start_datetime: string; end_datetime: string;
   rate_basis?: 'hourly' | 'day' | 'month'; total_amount: string; currency: string; status: string; notes: string | null; can_cancel: boolean; cancelled_at: string | null;
 }
-export type View = 'explore' | 'bookings' | 'manage';
+export type View = 'landing' | 'explore' | 'bookings' | 'manage' | 'admin';
 export type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
 export type Taxonomy = 'amenities' | 'equipment';
 export type Manager = Pick<User, 'pid' | 'name' | 'role'>;
