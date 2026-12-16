@@ -16,3 +16,4 @@ bootstrap/cache/*.php
 .coworking-hosting.xml
 
 .coworking-email.xml
+.coworking-realtime.xml

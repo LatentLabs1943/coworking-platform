@@ -39,6 +39,7 @@ class ResourceController extends Controller
             $a->fill(collect($data)->except(['space_pid','equipment'])->all()); $a->space_id=$space->id; $a->save();
             if($room && array_key_exists('equipment',$data)) $a->equipment()->sync(Equipment::whereIn('pid',$data['equipment'])->pluck('id'));
         },5);
+        app(\App\Services\RealtimeUpdates::class)->resource($a->fresh());
         return response()->json(Presenter::asset($a->fresh()),$status);
     }
     public function destroy(Request $r,string $pid)
@@ -48,6 +49,7 @@ class ResourceController extends Controller
             DB::table($a->getTable())->where('id',$a->id)->update(['name'=>DB::raw('name')]);
             $a->update(['status'=>$a instanceof MeetingRoom?'unavailable':'in_use']);
         },5);
+        app(\App\Services\RealtimeUpdates::class)->resource($a->fresh());
         return response()->noContent();
     }
 }

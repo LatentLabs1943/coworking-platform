@@ -34,6 +34,10 @@ assert status==201,(status,body)
 assert json.loads(body)['user']['role']=='member'
 status,body=request('/bootstrap');csrf=json.loads(body)['csrf_token'];assert json.loads(body)['user']['role']=='member'
 assert request('/api/user')[0]==200
+# Socket authorization is session- and CSRF-protected even when sockets are disabled.
+socket_request={'socket_id':'1.2','channel_name':'private-reservations.synthetic'}
+old=csrf;csrf='';assert request('/api/realtime/auth','POST',socket_request)[0]==419;csrf=old
+assert request('/api/realtime/auth','POST',socket_request)[0]==503
 assert request('/api/spaces','POST',{})[0]==403
 assert request('/logout','POST',{})[0]==204
 assert request('/api/user')[0]==401

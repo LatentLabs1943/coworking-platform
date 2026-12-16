@@ -16,6 +16,7 @@ Route::get('/bootstrap', function (Request $request) {
         'csrf_token' => csrf_token(),
         'user' => $request->user()?->only(['pid', 'name', 'email', 'role']),
         'demo_catalog' => (bool) config('app.demo_catalog'),
+        'realtime' => \App\Services\RealtimeUpdates::publicConfig(),
         'recovery_enabled' => \App\Services\BookingMailDelivery::enabled(),
     ])->header('Cache-Control', 'no-store, private');
 });

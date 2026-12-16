@@ -12,6 +12,7 @@ Route::post('/quote',[BookingController::class,'quote'])->middleware('throttle:6
 Route::get('/amenities',[TaxonomyController::class,'index']);
 Route::get('/equipment',[TaxonomyController::class,'index']);
 Route::middleware('auth:sanctum')->group(function(){
+    Route::post('/realtime/auth', \App\Http\Controllers\RealtimeController::class)->middleware('throttle:60,1');
     Route::get('/user',fn(Request $r)=>$r->user()->only(['pid','name','email','role']));
     Route::apiResource('spaces',SpaceController::class)->except(['index','show']);
     Route::apiResource('desks',ResourceController::class);
