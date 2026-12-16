@@ -54,13 +54,18 @@ jobs:
       - name: Run the deployment image with PostgreSQL
         run: |
           key=$(php -r 'echo "base64:".base64_encode(random_bytes(32));')
-          docker run -d --name coworking-ci --network host \
+          docker run -d --name coworking-ci --network host --memory=512m \
             -e APP_KEY="$key" -e APP_URL=http://127.0.0.1 \
             -e SANCTUM_STATEFUL_DOMAINS=127.0.0.1 \
             -e SESSION_SECURE_COOKIE=false \
+            -e COWORKING_REALTIME_ENABLED=true \
+            -e REVERB_APP_ID=ci-reverb -e REVERB_APP_KEY=ci-reverb-public-key -e REVERB_APP_SECRET=ci-reverb-signing-secret \
             -e 'DB_URL=postgresql://postgres:test-only-password@127.0.0.1:5432/coworking_tests' \
             coworking-check
           python3 scripts/check_http.py http://127.0.0.1
+          python3 -m pip install websockets==17.4
+          REVERB_TEST_APP_ID=ci-reverb REVERB_TEST_SECRET=ci-reverb-signing-secret python3 scripts/check_reverb.py http://127.0.0.1 --ci
+          docker stats --no-stream --format '{{.MemUsage}}' coworking-ci
       - name: Collect container diagnostics
         if: failure()
         run: docker logs coworking-ci --tail 100

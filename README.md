@@ -43,6 +43,8 @@ DemoSeeder refuses to run outside local/testing. Re-running it retains existing 
 - Opt-in Brevo HTTPS email supports password recovery and labeled booking confirmation/cancellation messages. A transactional outbox retains failed deliveries for explicit retries without undoing bookings. See [email setup](docs/email.md).
 - Administrators create spaces, assign existing managers, and maintain shared amenities/equipment. Operators provision accounts with `php artisan coworking:create-user email@example.com --role=admin --name="Your name"`; passwords are entered through hidden prompts. Public registration always creates a member.
 
+Opt-in self-hosted Laravel Reverb/Echo updates refresh calendars, quotes, reservation history and studio views after committed changes, with private channel authorization and reconnect/manual recovery. No external socket-provider account is required. See [real-time setup and limitations](docs/realtime.md).
+
 ## Booking rules
 
 Hourly bookings retain the rules below; optional desk passes reserve a full day or one month as described in [the operations specification](docs/remaining-features.md).

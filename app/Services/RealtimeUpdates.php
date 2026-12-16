@@ -11,12 +11,16 @@ class RealtimeUpdates
     public static function enabled(): bool
     {
         return config('coworking.realtime_enabled')
-            && collect(['key', 'secret', 'app_id'])->every(fn ($key) => ($value = config('broadcasting.connections.pusher.'.$key)) && $value !== 'disabled');
+            && collect(['key', 'secret', 'app_id'])->every(fn ($key) => ($value = config('broadcasting.connections.reverb.'.$key)) && $value !== 'disabled');
     }
 
     public static function publicConfig(): ?array
     {
-        return self::enabled() ? ['key' => config('broadcasting.connections.pusher.key'), 'cluster' => config('broadcasting.connections.pusher.options.cluster')] : null;
+        if (!self::enabled()) return null;
+        $tls = str_starts_with(config('app.url'), 'https://');
+        return ['key' => config('broadcasting.connections.reverb.key'), 'host' => parse_url(config('app.url'), PHP_URL_HOST),
+            'port' => (int) (config('coworking.reverb_public_port') ?: parse_url(config('app.url'), PHP_URL_PORT) ?: ($tls ? 443 : 80)),
+            'scheme' => $tls ? 'https' : 'http'];
     }
 
     public function resource(Desk|MeetingRoom $asset, ?User $owner = null): void
@@ -29,18 +33,27 @@ class RealtimeUpdates
         $this->publish($space, ['resource_pid' => null, 'type' => null]);
     }
 
+    public function probe(Space $space): bool
+    {
+        if (!self::enabled()) return false;
+        return $this->send([new PrivateChannel('availability.'.$space->pid), new PrivateChannel('studio.'.$space->pid)], ['resource_pid' => null, 'type' => null]);
+    }
+
+    private function send(array $channels, array $payload): bool
+    {
+        try { Broadcast::connection('reverb')->broadcast($channels, 'availability.changed', $payload); return true; }
+        catch (\Throwable) {
+            Log::warning('Real-time update unavailable; committed data is unaffected.');
+            return false;
+        }
+    }
+
     private function publish(Space $space, array $payload, ?User $owner = null): void
     {
         if (!self::enabled()) return;
         // Copy identifiers only. Never serialize a model, member, note or reservation.
         $channels = [new PrivateChannel('availability.'.$space->pid), new PrivateChannel('studio.'.$space->pid)];
         if ($owner) $channels[] = new PrivateChannel('reservations.'.$owner->pid);
-        DB::afterCommit(function () use ($channels, $payload) {
-            try { Broadcast::connection('pusher')->broadcast($channels, 'availability.changed', $payload); }
-            catch (\Throwable) {
-                // SDK exceptions can contain credentials and request data.
-                Log::warning('Real-time update unavailable; committed data is unaffected.');
-            }
-        });
+        DB::afterCommit(fn () => $this->send($channels, $payload));
     }
 }

@@ -1,6 +1,6 @@
 # Scoped real-time updates
 
-Implementation uses Laravel broadcasting, the official Pusher PHP/JavaScript SDKs and Laravel Echo. **Live provider activation is pending a dedicated account/app configuration.** Without it, booking and studio operations continue normally, focus/return-to-tab refresh works, and manual calendar/reservation refresh remains available. There is no fake “Live” badge.
+Implementation uses Laravel broadcasting, Laravel Reverb and Laravel Echo with self-hosted protocol clients. Live status requires a successful authorized subscription. If the socket disconnects, booking operations remain protected by authoritative transactions, and reconnect/focus/manual refresh repairs missed invalidations.
 
 ## Behavior and privacy
 
@@ -11,28 +11,27 @@ Implementation uses Laravel broadcasting, the official Pusher PHP/JavaScript SDK
 - A provider error cannot roll back a booking or maintenance change. Publishing is bounded by a two-second connection/three-second total timeout and logged without SDK response bodies. These are best-effort invalidations, not durable notifications: there is no event outbox, offline replay or guaranteed delivery. Reconnection/focus/manual refresh repairs missed signals. No queue worker or paid background service is used.
 - Public discovery filters are refreshed through their existing navigation/search flow. There is no global broadcast of the catalog or private operations data.
 
-## Free setup
+## Self-hosted Reverb setup
 
-Use [Pusher Channels Sandbox](https://pusher.com/channels/pricing/) only: currently 200,000 messages/day and 100 concurrent connections. [Quota failures reject messages/connections](https://docs.bird.com/pusher/channels/channels/limits/what-happens-when-i-hit-my-channels-plan-limits). Do not upgrade, add a payment card or start a paid trial. If signup requires payment, stop and report it. Message usage includes fan-out; this application does not try to bypass limits.
+The owner selected Laravel Reverb instead of hosted Pusher. No Pusher account, subscription, card, cluster or external provider API key is needed. Laravel Reverb and Echo speak the Pusher protocol, so `pusher-js` and the PHP signing client remain protocol libraries, not paid service connections. The browser connects only to this application's host.
 
-Create a dedicated Channels app named `coworking-platform`, preferably cluster `eu` for the existing Frankfurt app. Enable TLS and keep client events disabled. Use only its App Keys credentials; no account-management API key or broader organization access is required.
+The existing Render Free Docker service runs Nginx on port80, Apache/PHP on loopback8081, and Reverb on loopback8080. Supervisor restarts children and forwards shutdown signals. Nginx routes `/app/` WebSockets to Reverb and ordinary HTTP to Apache; `/apps/` signed publishing is blocked publicly and used only over loopback. This avoids holding an Apache/PHP worker for every open socket. CI runs the combined image under a512MB memory limit, tests real two-client private subscriptions and event delivery, and checks origin rejection. These checks are not a capacity benchmark.
 
-Required server variables:
+Render terminates public TLS. Production clients use `wss` to the application's hostname/443. Only that hostname is an allowed WebSocket origin; client-triggered events are disabled. The single Reverb process is bounded to50 connections and8 channels per connection, with message-size/rate limits. No Redis, separate service, paid worker or persistent disk is required. Render's ordinary free sleep, shared resource quotas, restarts and reconnect delays still apply. No artificial uptime traffic is configured.
 
-| Name | Purpose | Exposure |
-| --- | --- | --- |
-| `PUSHER_APP_ID` | Identify the dedicated app for publishing | Server only |
-| `PUSHER_APP_KEY` | Browser app identifier and authorization key prefix | Public bootstrap |
-| `PUSHER_APP_SECRET` | Server event signing and private-channel signatures | Server secret only |
-| `PUSHER_APP_CLUSTER` | Dedicated app cluster | Public bootstrap |
-| `COWORKING_REALTIME_ENABLED` | Explicit activation flag | Server boolean |
+Set these variables in the existing service's secret environment:
 
-The key/cluster come from runtime bootstrap, so no provider secret is ever compiled into `VITE_*` assets. Keep all credentials out of chat and Git. Configure them with the hidden-input helper:
+| Variable | Purpose |
+| --- | --- |
+| `REVERB_APP_ID` | Dedicated internal app identifier |
+| `REVERB_APP_KEY` | Generated public app identifier, exposed by bootstrap |
+| `REVERB_APP_SECRET` | Generated server-only signing secret |
+| `COWORKING_REALTIME_ENABLED=true` | Start Reverb and enable authorized live updates |
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "C:\Users\Hp\Desktop\AI_Projects\random_forest\coworking-platform\scripts\configure-realtime.ps1"
-```
+These values are generated for this self-hosted deployment; the owner does not obtain them from another service. Keep the signing secret out of Git, logs and `VITE_*` assets. Merge only these settings, preserving APP_KEY, database and email configuration. Startup fails if real-time mode is enabled without credentials. No account setup helper is needed; the old Pusher helper is removed. Any older encrypted provider configuration stays ignored and unused.
 
-It saves `.coworking-realtime.xml` encrypted for the current Windows account; Git and Docker exclude it. After the owner confirms configuration, use these dedicated values to merge the five variables into the existing Render service, preserving database/email/app settings. Verify the account is still on Sandbox without a payment method. Do not claim end-to-end delivery until two authorized browser sessions have actually received an update. Prefer a synthetic diagnostic invalidation, which creates no reservation and sends no email, for the first live transport check. Persistent test bookings need a separately scoped test workflow if necessary.
+For local development, give the Laravel HTTP process and Reverb the same APP_URL/app credentials and set `REVERB_PUBLIC_PORT=8080`. Run the HTTP router on4190 and `php artisan reverb:start --host=127.0.0.1 --port=8080`. In production, omit REVERB_PUBLIC_PORT so bootstrap uses the public HTTPS port.
 
-References: [Laravel broadcasting](https://laravel.com/docs/12.x/broadcasting), [Pusher private channels](https://pusher.com/docs/channels/using_channels/private-channels/).
+Administrators can use **Test live updates** in a selected studio to publish a minimal space refresh signal. This endpoint is session/CSRF-protected and limited to three requests/minute. It creates no reservation, account, email or persistent test record; acceptance is not itself proof that a browser received it. `scripts/check_reverb.py` verifies two real authenticated socket subscriptions and receipt of that signal. Its CI mode uses isolated synthetic credentials; live mode reads existing owner credentials only from private environment input and signs out afterward. Never print credentials or turn this into a generic event-publishing endpoint.
+
+References: [Laravel Reverb](https://laravel.com/docs/12.x/reverb), [Render WebSockets](https://render.com/docs/websocket), [Render Free limits](https://render.com/docs/free).

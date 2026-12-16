@@ -21,7 +21,7 @@ vi.mock('laravel-echo', () => ({ default: class {
   disconnect() { fake.disconnect(); }
 } }));
 beforeEach(() => { fake.channels.clear(); fake.leaves.length = 0; fake.instances = 0; fake.disconnect.mockClear(); fake.status = undefined; });
-const config = { key: 'public-app-key', cluster: 'eu' };
+const config = { key: 'public-app-key', host: 'coworking.example.test', port: 443, scheme: 'https' as const };
 
 it('shares a private subscription and keeps it until the last listener leaves', () => {
   const client = createRealtimeClient(config), first = { changed: vi.fn(), status: vi.fn() }, second = { changed: vi.fn(), status: vi.fn() };
@@ -65,7 +65,7 @@ it('authorizes through the same-origin CSRF API and keeps credentials out of bro
   fake.options.channelAuthorization.customHandler({ socketId: '1.2', channelName: 'private-availability.space' }, callback);
   await waitFor(() => expect(callback).toHaveBeenCalledWith(null, { auth: 'public-app-key:signature' }));
   expect(fetcher.mock.calls[0][0]).toBe('/api/realtime/auth'); expect(fetcher.mock.calls[0][1]?.credentials).toBe('same-origin');
-  expect(fake.options.forceTLS).toBe(true); expect(JSON.stringify(fake.options)).not.toContain('secret'); client.disconnect();
+  expect(fake.options.forceTLS).toBe(true); expect(fake.options.wsHost).toBe('coworking.example.test'); expect(fake.options.wssPort).toBe(443); expect(JSON.stringify(fake.options)).not.toContain('secret'); client.disconnect();
 });
 
 const desk: Resource = { pid: 'live-desk', name: 'Live desk', type: 'desk', desk_type: 'hot_desk', space_pid: 'live-space', space_name: 'Live studio', hourly_rate: '120.00', status: 'available', capacity: 1, equipment: [] };

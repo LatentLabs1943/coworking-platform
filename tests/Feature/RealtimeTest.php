@@ -11,9 +11,9 @@ beforeEach(function () {
     $this->member = User::where('email', 'member@example.test')->firstOrFail();
     $this->manager = User::where('email', 'manager@example.test')->firstOrFail();
     $this->desk = Desk::where('name', 'Window desk')->orderBy('id')->firstOrFail();
-    config(['coworking.realtime_enabled' => true, 'broadcasting.connections.pusher.key' => 'test-app-key',
-        'broadcasting.connections.pusher.secret' => 'test-app-secret', 'broadcasting.connections.pusher.app_id' => '12345']);
-    Broadcast::purge('pusher');
+    config(['coworking.realtime_enabled' => true, 'broadcasting.connections.reverb.key' => 'test-app-key',
+        'broadcasting.connections.reverb.secret' => 'test-app-secret', 'broadcasting.connections.reverb.app_id' => '12345']);
+    Broadcast::purge('reverb');
     require base_path('routes/channels.php');
     $this->hour = ['type' => 'desk', 'resource_pid' => $this->desk->pid, 'start_datetime' => '2026-12-03T09:00', 'end_datetime' => '2026-12-03T10:00', 'notes' => 'Private member note', 'request_key' => (string) Str::uuid()];
 });
@@ -50,7 +50,7 @@ test('bootstrap exposes only public socket configuration and disabled mode perfo
 
 test('committed booking changes send identifiers only and idempotent replays do not publish again', function () {
     $publisher = Mockery::mock();
-    Broadcast::shouldReceive('connection')->with('pusher')->andReturn($publisher);
+    Broadcast::shouldReceive('connection')->with('reverb')->andReturn($publisher);
     $publisher->shouldReceive('broadcast')->twice()->withArgs(function ($channels, $event, $payload) {
         expect($event)->toBe('availability.changed');
         expect($payload)->toBe(['resource_pid' => $this->desk->pid, 'type' => 'desk']);
@@ -65,7 +65,7 @@ test('committed booking changes send identifiers only and idempotent replays do 
 });
 
 test('rolled back transactions publish nothing and provider failures cannot undo a booking', function () {
-    $publisher = Mockery::mock(); Broadcast::shouldReceive('connection')->with('pusher')->once()->andReturn($publisher);
+    $publisher = Mockery::mock(); Broadcast::shouldReceive('connection')->with('reverb')->once()->andReturn($publisher);
     $publisher->shouldReceive('broadcast')->once()->andThrow(new RuntimeException('private-provider-body test-app-secret'));
     Log::spy();
     try { DB::transaction(function () { app(RealtimeUpdates::class)->resource($this->desk); throw new RuntimeException('rollback'); }); }
@@ -76,9 +76,25 @@ test('rolled back transactions publish nothing and provider failures cannot undo
 });
 
 test('maintenance changes publish after commit without exposing its reason', function () {
-    $publisher = Mockery::mock(); Broadcast::shouldReceive('connection')->with('pusher')->andReturn($publisher);
+    $publisher = Mockery::mock(); Broadcast::shouldReceive('connection')->with('reverb')->andReturn($publisher);
     $publisher->shouldReceive('broadcast')->twice()->withArgs(fn ($channels, $event, $payload) => count($channels) === 2 && $event === 'availability.changed' && $payload === ['resource_pid' => $this->desk->pid, 'type' => 'desk']);
     $period = $this->actingAs($this->manager)->postJson('/api/maintenance', ['type' => 'desk', 'resource_pid' => $this->desk->pid, 'starts_at' => '2026-12-03T11:00', 'ends_at' => '2026-12-03T12:00', 'reason' => 'Private reason'])->assertCreated()->json('pid');
     $this->postJson('/api/maintenance/'.$period.'/cancel')->assertOk();
     $this->postJson('/api/maintenance/'.$period.'/cancel')->assertOk();
+});
+
+test('only administrators can send a bounded diagnostic invalidation without creating records', function () {
+    $before = Booking::count(); $admin = User::where('email', 'admin@example.test')->firstOrFail();
+    $publisher = Mockery::mock(); Broadcast::shouldReceive('connection')->with('reverb')->once()->andReturn($publisher);
+    $publisher->shouldReceive('broadcast')->once()->withArgs(fn ($channels, $event, $payload) => count($channels) === 2 && $event === 'availability.changed' && $payload === ['resource_pid' => null, 'type' => null]);
+    $data = ['space_pid' => $this->desk->space->pid];
+    $this->actingAs($this->member)->postJson('/api/admin/realtime/probe', $data)->assertForbidden();
+    $this->actingAs($admin)->postJson('/api/admin/realtime/probe', $data)->assertOk();
+    expect(Booking::count())->toBe($before);
+});
+
+test('Reverb public configuration points to the TLS application origin rather than its private publish port', function () {
+    config(['app.url' => 'https://coworking.example.test:8443']);
+    expect(RealtimeUpdates::publicConfig())->toBe(['key' => 'test-app-key', 'host' => 'coworking.example.test', 'port' => 8443, 'scheme' => 'https']);
+    expect(config('broadcasting.connections.reverb.options'))->toBe(['host' => '127.0.0.1', 'port' => 8080, 'scheme' => 'http', 'useTLS' => false]);
 });

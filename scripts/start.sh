@@ -6,4 +6,12 @@ set -eu
 php artisan migrate --force
 php artisan config:cache
 php artisan view:cache
-exec apache2-foreground
+REVERB_AUTOSTART=false
+if [ "${COWORKING_REALTIME_ENABLED:-false}" = "true" ]; then
+    : "${REVERB_APP_ID:?Set the dedicated Reverb app identifier}"
+    : "${REVERB_APP_KEY:?Set the dedicated Reverb public app key}"
+    : "${REVERB_APP_SECRET:?Set the dedicated Reverb signing secret}"
+    REVERB_AUTOSTART=true
+fi
+export REVERB_AUTOSTART
+exec /usr/bin/supervisord -c /etc/supervisor/coworking.conf
