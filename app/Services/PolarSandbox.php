@@ -111,7 +111,15 @@ class PolarSandbox
         try { $expires = \Carbon\CarbonImmutable::parse($data['expires_at'] ?? 'invalid'); }
         catch (\Throwable) { $order->update(['checkout_state'=>'review']); abort(503,'The checkout expiry could not be verified.'); }
         if (!$expires->isFuture()) { $order->update(['checkout_state'=>'review']); abort(503,'The checkout has expired.'); }
-        $order->update(['checkout_id'=>$data['id'],'checkout_url'=>$data['url'],'checkout_expires_at'=>$expires,'checkout_state'=>'open']);
-        return $order->refresh();
+        return DB::transaction(function () use ($order,$data,$expires) {
+            $fresh = PaymentOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($fresh->status !== 'unpaid') return $fresh;
+            if ($fresh->booking && ($fresh->booking->status->value !== 'confirmed' || !$fresh->booking->start_datetime->isFuture())) {
+                $fresh->update(['checkout_id'=>$data['id'],'checkout_state'=>'review']);
+                abort(409,'The reservation changed while checkout was being created. Contact the studio.');
+            }
+            $fresh->update(['checkout_id'=>$data['id'],'checkout_url'=>$data['url'],'checkout_expires_at'=>$expires,'checkout_state'=>'open']);
+            return $fresh;
+        },5);
     }
 }
