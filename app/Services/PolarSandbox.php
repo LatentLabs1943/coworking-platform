@@ -67,7 +67,7 @@ class PolarSandbox
     public function portal(User $user): string
     {
         abort_unless(self::enabled(),503,'Polar sandbox is not configured.');
-        $subscription = \App\Models\SoftwareSubscription::where('user_id',$user->id)->where('provider','polar')->first();
+        $subscription = \App\Models\SoftwareSubscription::where('user_id',$user->id)->where('provider','polar')->latest('id')->first();
         abort_unless($subscription && self::uuid($subscription->customer_id),409,'No existing Polar customer is linked to this account.');
         try { $response = $this->client()->post('https://sandbox-api.polar.sh/v1/customer-sessions/', ['external_customer_id'=>$user->pid]); }
         catch (\Throwable) { abort(503,'The sandbox customer portal is unavailable.'); }
@@ -125,15 +125,17 @@ class PolarSandbox
         try { $expires = \Carbon\CarbonImmutable::parse($data['expires_at'] ?? 'invalid'); }
         catch (\Throwable) { $order->update(['checkout_state'=>'review']); abort(503,'The checkout expiry could not be verified.'); }
         if (!$expires->isFuture()) { $order->update(['checkout_state'=>'review']); abort(503,'The checkout has expired.'); }
-        return DB::transaction(function () use ($order,$data,$expires) {
+        $completed = DB::transaction(function () use ($order,$data,$expires) {
             $fresh = PaymentOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($fresh->status !== 'unpaid') return $fresh;
             if ($fresh->booking && ($fresh->booking->status->value !== 'confirmed' || !$fresh->booking->start_datetime->isFuture())) {
                 $fresh->update(['checkout_id'=>$data['id'],'checkout_state'=>'review']);
-                abort(409,'The reservation changed while checkout was being created. Contact the studio.');
+                return $fresh;
             }
             $fresh->update(['checkout_id'=>$data['id'],'checkout_url'=>$data['url'],'checkout_expires_at'=>$expires,'checkout_state'=>'open']);
             return $fresh;
         },5);
+        abort_if($completed->checkout_state === 'review',409,'The reservation changed while checkout was being created. Contact the studio.');
+        return $completed;
     }
 }

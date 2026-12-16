@@ -24,6 +24,8 @@ return new class extends Migration {
         Schema::create('software_subscriptions', function (Blueprint $table) {
             $table->id(); $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->string('provider'); $table->string('status')->default('inactive');
+            $table->string('source_key')->unique();
+            $table->foreignId('origin_order_id')->nullable()->constrained('payment_orders')->restrictOnDelete();
             $table->uuid('provider_id')->nullable()->unique();
             $table->uuid('customer_id')->nullable();
             $table->timestamp('current_period_end')->nullable();
@@ -32,7 +34,7 @@ return new class extends Migration {
             $table->uuid('refunded_order_id')->nullable();
             $table->uuid('last_paid_order_id')->nullable();
             $table->timestamp('last_paid_order_created_at')->nullable();
-            $table->timestamps(); $table->unique(['user_id','provider']);
+            $table->timestamps(); $table->index(['user_id','provider']);
         });
         Schema::create('billing_webhook_receipts', function (Blueprint $table) {
             $table->id(); $table->string('event_id',128)->unique();

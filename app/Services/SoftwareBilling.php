@@ -22,17 +22,19 @@ class SoftwareBilling
         return DB::transaction(function () use ($user,$provider) {
             DB::table('users')->where('id',$user->id)->update(['name'=>DB::raw('name')]);
             self::operator($user->fresh());
-            $remote = SoftwareSubscription::where('user_id',$user->id)->where('provider','polar')->first();
-            abort_if($remote && in_array($remote->status,['active','past_due','incomplete','trialing'],true),409,'Manage the existing Polar subscription before starting another plan.');
+            abort_if($provider === 'polar' && SoftwareSubscription::where('user_id',$user->id)->where('provider','telebirr')->where('status','active')->where('current_period_end','>',now())->exists(),409,'Your Local software period is still active. Switch after it ends to avoid overlapping payments.');
+            $remote = SoftwareSubscription::where('user_id',$user->id)->where('provider','polar')->whereNotIn('status',['canceled','incomplete_expired'])->exists();
+            abort_if($remote,409,'Manage the existing Polar subscription before starting another plan.');
             $pending = PaymentOrder::where('user_id',$user->id)->where('purpose','software_subscription')->where('status','unpaid')->first();
             if ($pending) {
                 abort_unless($pending->provider === $provider,409,'An unpaid invoice already uses the other method. Contact the studio to reconcile it.');
                 return $pending;
             }
             $until = SoftwareSubscription::where('user_id',$user->id)->where('provider','telebirr')->value('current_period_end');
+            $previous = PaymentOrder::where('user_id',$user->id)->where('purpose','software_subscription')->where('status','!=','unpaid')->latest('id')->value('pid');
             return PaymentOrder::create([
                 'user_id'=>$user->id,'booking_id'=>null,'purpose'=>'software_subscription','provider'=>$provider,
-                'cycle_key'=> $until && \Carbon\CarbonImmutable::parse($until)->isFuture() ? 'renew:'.$until : 'start:'.now()->toDateString(),
+                'cycle_key'=> $until && \Carbon\CarbonImmutable::parse($until)->isFuture() ? 'renew:'.$until : ($previous ? 'after:'.$previous : 'start:'.now()->toDateString()),
                 'amount_minor'=>(int) config($provider === 'telebirr' ? 'billing.software_etb_minor':'billing.software_usd_minor'),
                 'currency'=>$provider === 'telebirr' ? 'ETB':'USD',
                 'receiver_number'=>$provider === 'telebirr' ? config('payments.receiver_number'):null,

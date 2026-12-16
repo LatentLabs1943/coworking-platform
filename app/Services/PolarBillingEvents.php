@@ -41,7 +41,7 @@ class PolarBillingEvents
         $subscription = PolarSandbox::uuid($remoteSubscriptionId) ? SoftwareSubscription::where('provider','polar')->where('provider_id',$remoteSubscriptionId)->first() : null;
         if (!$order && $subscription) {
             abort_unless($subscription->user_id === $user->id,400,'Subscription owner mismatch.');
-            $order = PaymentOrder::where('user_id',$user->id)->where('purpose','software_subscription')->where('provider','polar')->whereNotNull('product_id')->oldest('id')->first();
+            $order = PaymentOrder::find($subscription->origin_order_id);
         }
         abort_unless($order && $order->provider === 'polar' && $order->user_id === $user->id,503,'The checkout record is not available yet.');
         abort_unless(($data['product_id'] ?? null) === $order->product_id && ($data['currency'] ?? null) === 'usd',503,'Invoice product or currency mismatch.');
@@ -62,9 +62,10 @@ class PolarBillingEvents
             $existing = DB::table('billing_webhook_receipts')->where('event_id',$eventId)->first();
             if ($existing) { abort_unless(hash_equals($existing->payload_hash,$hash),400,'Webhook identity collision.'); return; }
             $invoice = PaymentOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (!$invoice->checkout_id && PolarSandbox::uuid($data['checkout_id'] ?? null)) $invoice->update(['checkout_id'=>$data['checkout_id']]);
             if ($software) {
-                $membership = SoftwareSubscription::firstOrCreate(['user_id'=>$user->id,'provider'=>'polar']);
-                abort_if($membership->provider_id && $membership->provider_id !== $remoteSubscriptionId,409,'A different subscription already exists for this account. Reconcile it first.');
+                $membership = SoftwareSubscription::firstOrCreate(['provider'=>'polar','provider_id'=>$remoteSubscriptionId],['user_id'=>$user->id,'origin_order_id'=>$order->id]);
+                abort_unless($membership->user_id === $user->id && $membership->origin_order_id === $order->id,400,'Subscription owner or original invoice mismatch.');
                 $modified = $this->date($state['modified_at'] ?? null);
                 $end = $this->date($state['current_period_end'] ?? null);
                 $start = $this->date($state['current_period_start'] ?? null);

@@ -14,7 +14,7 @@ class BillingController extends Controller
             'local_enabled'=>TelebirrReceipt::enabled(),'global_enabled'=>PolarSandbox::enabled() && PolarSandbox::uuid(config('billing.polar_subscription_product_id')),
             'active'=>SoftwareBilling::active($user),'demo'=>true,
             'subscriptions'=>SoftwareSubscription::where('user_id',$user->id)->get()->map(fn ($s) => [
-                'provider'=>$s->provider,'status'=>$s->status,'current_period_end'=>$s->current_period_end?->toIso8601String(),'cancel_at_period_end'=>$s->cancel_at_period_end]),
+                'id'=>$s->id,'provider'=>$s->provider,'status'=>$s->status,'current_period_end'=>$s->current_period_end?->toIso8601String(),'cancel_at_period_end'=>$s->cancel_at_period_end]),
             'invoices'=>PaymentOrder::where('user_id',$user->id)->where('purpose','software_subscription')->latest('id')->limit(12)->get()->map(fn ($o) => $payments->present($o)),
         ])->header('Cache-Control','no-store, private');
     }
