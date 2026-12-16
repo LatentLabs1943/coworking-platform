@@ -50,7 +50,11 @@ jobs:
       - run: composer audit --locked
       - name: Check JavaScript syntax
         run: for file in public/*.js; do node --check "$file"; done
+      - name: Add synthetic secret-file exclusion probes
+        run: python3 -c "from pathlib import Path; [Path(name).write_text('synthetic-not-a-key') for name in ['.coworking-ai.xml','.coworking-polar.xml']]"
       - run: docker build -t coworking-check .
+      - name: Verify local credential files are absent from the image
+        run: docker run --rm --entrypoint sh coworking-check -c 'test ! -e .coworking-ai.xml && test ! -e .coworking-polar.xml'
       - name: Run the deployment image with PostgreSQL
         run: |
           key=$(php -r 'echo "base64:".base64_encode(random_bytes(32));')
