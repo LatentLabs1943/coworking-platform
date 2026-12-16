@@ -45,6 +45,8 @@ DemoSeeder refuses to run outside local/testing. Re-running it retains existing 
 
 Opt-in self-hosted Laravel Reverb/Echo updates refresh calendars, quotes, reservation history and studio views after committed changes, with private channel authorization and reconnect/manual recovery. No external socket-provider account is required. See [real-time setup and limitations](docs/realtime.md).
 
+Local reservation payments have an opt-in Telebirr reference-verification flow through Links.et, with server-owned ETB amounts/receivers, consent, strict receipt checks and atomic duplicate protection. It is disabled until secure provider setup and live verification. The payment chooser labels Global/USD Polar checkout unavailable; subscription entitlements and global checkout are subsequent work. Booking confirmation remains separate from payment status, and cancellation requires manual refund review. See [payment setup, scope and limitations](docs/payments.md).
+
 ## Booking rules
 
 Hourly bookings retain the rules below; optional desk passes reserve a full day or one month as described in [the operations specification](docs/remaining-features.md).

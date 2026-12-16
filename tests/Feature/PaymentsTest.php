@@ -108,3 +108,21 @@ test('receipt input consent and monthly allowance are checked before provider ac
     $this->postJson('/api/payments/'.$pid.'/telebirr', ['reference' => 'FAKE1234AB', 'consent' => true])->assertStatus(429);
     Http::assertNothingSent();
 });
+
+test('paid history stays visible after cancellation without claiming a refund', function () {
+    Http::fake(['https://links.et/api/verify' => Http::response($this->receipt)]);
+    $pid = ($this->open)()->json('pid');
+    $this->postJson('/api/payments/'.$pid.'/telebirr', ['reference' => 'FAKE1234AB', 'consent' => true])->assertOk();
+    $this->getJson('/api/bookings')->assertJsonPath('data.0.payment_status', 'paid');
+    $this->postJson('/api/bookings/'.$this->booking.'/cancel')->assertOk()->assertJsonPath('payment_status', 'paid');
+    $this->getJson('/api/bookings/'.$this->booking.'/payment')->assertJsonPath('order.status', 'paid');
+    expect(PaymentOrder::first()->verified_reference)->toBe('FAKE1234AB');
+});
+
+test('connection errors do not leak credential or receipt response details', function () {
+    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('synthetic-key: private error body'));
+    $pid = ($this->open)()->json('pid');
+    $response = $this->postJson('/api/payments/'.$pid.'/telebirr', ['reference' => 'FAKE1234AB', 'consent' => true])->assertStatus(503);
+    expect($response->getContent())->not->toContain('synthetic-key')->not->toContain('private error body');
+    expect(PaymentOrder::first()->status)->toBe('unpaid');
+});
