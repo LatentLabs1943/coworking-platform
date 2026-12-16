@@ -16,6 +16,7 @@ return new class extends Migration {
             $table->uuid('checkout_id')->nullable()->unique();
             $table->text('checkout_url')->nullable();
             $table->uuid('product_id')->nullable();
+            $table->uuid('provider_order_id')->nullable()->unique();
             $table->timestamp('checkout_expires_at')->nullable();
             $table->timestamp('access_until')->nullable();
             $table->unique(['user_id','purpose','cycle_key']);
@@ -29,6 +30,8 @@ return new class extends Migration {
             $table->timestamp('provider_modified_at')->nullable();
             $table->boolean('cancel_at_period_end')->default(false);
             $table->uuid('refunded_order_id')->nullable();
+            $table->uuid('last_paid_order_id')->nullable();
+            $table->timestamp('last_paid_order_created_at')->nullable();
             $table->timestamps(); $table->unique(['user_id','provider']);
         });
         Schema::create('billing_webhook_receipts', function (Blueprint $table) {
@@ -41,8 +44,8 @@ return new class extends Migration {
         // Preserve nullable columns on rollback: existing subscription invoices have no booking.
         Schema::dropIfExists('billing_webhook_receipts'); Schema::dropIfExists('software_subscriptions');
         Schema::table('payment_orders', function (Blueprint $table) {
-            $table->dropUnique(['user_id','purpose','cycle_key']); $table->dropUnique(['checkout_id']);
-            $table->dropColumn(['purpose','provider','cycle_key','checkout_state','checkout_id','checkout_url','product_id','checkout_expires_at','access_until']);
+            $table->dropUnique(['user_id','purpose','cycle_key']); $table->dropUnique(['checkout_id']); $table->dropUnique(['provider_order_id']);
+            $table->dropColumn(['purpose','provider','cycle_key','checkout_state','checkout_id','checkout_url','product_id','provider_order_id','checkout_expires_at','access_until']);
         });
     }
 };
