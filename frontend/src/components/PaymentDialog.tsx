@@ -42,6 +42,7 @@ export function PaymentDialog({ booking, onClose, onPaid }: { booking: Booking; 
           }); }}>
             <label className="grid gap-2">Telebirr transaction number<input className="input" autoComplete="off" required pattern="[A-Za-z0-9]{8,14}" minLength={8} maxLength={14} value={reference} onChange={event => setReference(event.target.value)} /></label>
             <p className="helper">Use the complete transaction number from Telebirr’s SMS or history. Screenshots are not accepted. The exact amount must reach the displayed receiver; sender fees are separate. Use a fresh payment for this order and never share its reference.</p>
+            <p className="helper">Links.et fetches and caches the receipt, including any payer details Telebirr publishes. It may retain cached receipts after account deletion. <a className="underline" href="https://links.et/privacy" target="_blank" rel="noopener noreferrer">Read Links.et’s privacy policy</a>.</p>
             <label className="flex flex-row! items-start gap-2"><input className="mt-1 w-auto! shrink-0" type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} /><span>I authorize sending this transaction number and the expected receiver/amount to Links.et to look up the receipt. I am authorized to use this payment.</span></label>
             <button className="button button-dark" disabled={task.busy || !consent}>{task.busy ? 'Checking receipt…' : 'Verify transaction'}</button>
           </form>}
