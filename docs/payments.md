@@ -1,6 +1,6 @@
 # Local and global payments
 
-The owner requested both software subscriptions and reservation payments, with a Local/Global choice: Local uses Telebirr receipt verification in ETB; Global uses Polar sandbox in USD. This first payment milestone implements local reservation payment records and the payment chooser. Subscription entitlements, USD prices and Polar checkout/webhooks are subsequent work. No live integration or real money is claimed by this implementation.
+The owner requested both software subscriptions and reservation payments, with a Local/Global choice: Local uses Telebirr receipt verification in ETB; Global uses Polar sandbox in USD. Local reservation payment options are deployed and configured; no live receipt lookup or real transfer has been performed during verification. The following software-plan/USD milestone is implemented with provider fixtures and awaits sandbox setup; see [subscriptions and Polar setup](subscriptions.md).
 
 ## Local reservation flow
 
@@ -24,9 +24,9 @@ Runtime keys: `LINKS_ET_API_KEY`, `TELEBIRR_RECEIVER_NUMBER`, `TELEBIRR_RECEIVER
 
 ## Global USD and subscriptions
 
-The chooser explicitly says Polar checkout is unavailable until implemented and verified. USD will use separately configured server prices, not a silent reinterpretation of ETB values or an invented exchange rate. Polar sandbox and software subscription billing are in scope. Its acceptable-use policy supports software/SaaS but restricts physical products, human services and marketplace payments; it does not explicitly classify coworking rentals in the reviewed text. Direct reservation checkout needs provider eligibility confirmation before activation. No specific rejection has been received. Do not mislabel rent as software or claim that sandbox success establishes production eligibility.
+The chooser keeps Polar checkout unavailable until securely configured and verified. USD uses separate server demonstration prices, not a reinterpretation of ETB values or an invented exchange rate. Studio Plus software subscriptions and the global one-time adapter are described in [the subscription guide](subscriptions.md). Polar's acceptable-use policy supports software/SaaS but restricts physical products, human services and marketplace payments; it does not explicitly classify coworking rentals in the reviewed text. Direct reservation checkout needs provider eligibility confirmation before activation. No specific rejection has been received. Do not mislabel rent as software or claim that sandbox success establishes production eligibility.
 
-Future Polar work must validate signed webhooks, persist unique event receipts, handle duplicate/out-of-order/revoked/refunded events and grant entitlements only from verified server events. A checkout success URL cannot mark an order paid. Local subscriptions will use explicit paid periods/manual renewal; receipt verification cannot automatically debit a Telebirr wallet. Subscription expiry must preserve reservation history and administrator recovery.
+Polar handling validates signed callbacks, persists unique event receipts, reads current provider state and tests duplicate/out-of-order/revoked/refunded behavior. A checkout success URL cannot mark an order paid. Local software subscriptions use explicit paid periods/manual renewal; receipt verification cannot automatically debit a Telebirr wallet. Subscription expiry preserves reservation history and administrator recovery. These provider flows remain mock-tested until sandbox activation is verified.
 
 Design: keep violet/lime cards, use a compact two-choice payment dialog, make receiver/amount prominent, ask consent beside the reference field, show pending/unavailable/paid states in plain language and preserve native dialog focus behavior. No fake processor badges, invented success, real card forms or unconfigured receiving numbers.
 

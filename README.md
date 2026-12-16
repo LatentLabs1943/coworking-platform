@@ -47,6 +47,8 @@ Opt-in self-hosted Laravel Reverb/Echo updates refresh calendars, quotes, reserv
 
 Local reservation payments have an opt-in Telebirr reference-verification flow through Links.et, with server-owned ETB amounts/receivers, consent, strict receipt checks and atomic duplicate protection. It is disabled until secure provider setup and live verification. The payment chooser labels Global/USD Polar checkout unavailable; subscription entitlements and global checkout are subsequent work. Booking confirmation remains separate from payment status, and cancellation requires manual refund review. See [payment setup, scope and limitations](docs/payments.md).
 
+Studio Plus adds monthly software access for space operators, with scoped summaries and CSV export. Local plans use manually renewed Telebirr invoices; Global uses a sandbox-only Polar monthly product, signed callbacks, current-state checks and a customer portal. Separate USD reservation prices are supported by a gated one-time adapter. Production Polar payments are not supported. The global paths are fixture-tested and await secure sandbox activation; see [subscription setup and limitations](docs/subscriptions.md). Local reservation options are already deployed/configured, without a real receipt lookup or transfer in the release checks.
+
 ## Booking rules
 
 Hourly bookings retain the rules below; optional desk passes reserve a full day or one month as described in [the operations specification](docs/remaining-features.md).
