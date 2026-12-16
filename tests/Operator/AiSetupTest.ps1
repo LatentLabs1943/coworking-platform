@@ -1,9 +1,27 @@
-param([ValidateSet('success','wrong_workspace','paid_plan','wrong_model','partial_failure')][string]$Scenario='success')
+param([ValidateSet('success','first_setup','billing_not_confirmed','wrong_workspace','paid_plan','wrong_model','partial_failure')][string]$Scenario='success')
 $ErrorActionPreference='Stop'
 $global:aiSetupCalls=[Collections.Generic.List[object]]::new()
-function Test-Path { $true }
+$global:aiSetupSaved=$Scenario -notin @('first_setup','billing_not_confirmed')
+function Test-Path { $global:aiSetupSaved }
 function Import-Clixml { [pscustomobject]@{FreeOnly=$true;Model='gemini-3.5-flash-lite';ApiKey=(ConvertTo-SecureString 'synthetic-dedicated-gemini-key' -AsPlainText -Force)} }
-function Read-Host {ConvertTo-SecureString 'synthetic-render-key' -AsPlainText -Force}
+function Read-Host {
+    param($Prompt,[switch]$AsSecureString)
+    if (-not $AsSecureString) { if($Scenario -eq 'billing_not_confirmed'){return 'NO'};return 'FREE' }
+    ConvertTo-SecureString $(if($Prompt -like 'Dedicated*'){'synthetic-dedicated-gemini-key'}else{'synthetic-render-key'}) -AsPlainText -Force
+}
+function Export-Clixml {
+    param([Parameter(ValueFromPipeline=$true)]$InputObject,$LiteralPath)
+    process {
+        if ($InputObject.ApiKey -isnot [Security.SecureString] -or -not $InputObject.FreeOnly -or $InputObject.PSObject.Properties['RenderKey']) {throw 'Unsafe saved configuration.'}
+        $global:aiSetupSaved=$true
+        $fixture=Join-Path ([IO.Path]::GetTempPath()) ('ai-setup-test-'+[Guid]::NewGuid().ToString('N')+'.xml')
+        try {
+            $InputObject | Microsoft.PowerShell.Utility\Export-Clixml -LiteralPath $fixture
+            $check=Microsoft.PowerShell.Utility\Import-Clixml -LiteralPath $fixture
+            if ([Net.NetworkCredential]::new('', $check.ApiKey).Password -cne 'synthetic-dedicated-gemini-key') {throw 'Encrypted roundtrip failed.'}
+        } finally {Remove-Item -LiteralPath $fixture -ErrorAction SilentlyContinue}
+    }
+}
 function Invoke-RestMethod {
     param($Uri,$Headers,$TimeoutSec,$MaximumRedirection,$Method,$ContentType,$Body)
     $global:aiSetupCalls.Add([pscustomobject]@{Uri=$Uri;Method=$Method})
@@ -22,7 +40,7 @@ function Invoke-RestMethod {
 $failed=$false
 try {$output=(& (Join-Path $PSScriptRoot '../../scripts/configure-ai.ps1') 6>&1 | Out-String)} catch {$failed=$true}
 $writes=@($global:aiSetupCalls|Where-Object Method -EQ 'Put')
-if ($Scenario -eq 'success') {
+if ($Scenario -in @('success','first_setup')) {
     if ($failed -or $writes.Count -ne 2 -or $output -notmatch '"ai_settings_uploaded":true' -or $output -match 'synthetic-(dedicated|render|response)') {throw 'Narrow upload/output boundary failed.'}
 } elseif ($Scenario -eq 'partial_failure') {
     if (-not $failed -or $writes.Count -ne 2) {throw 'Partial failure boundary failed.'}
