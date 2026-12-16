@@ -53,3 +53,11 @@ Runtime settings are `COWORKING_POLAR_ENABLED`, `POLAR_SANDBOX_ACCESS_TOKEN`, `P
 Direct Polar reservation checkout remains disabled by `POLAR_RESERVATIONS_APPROVED=false` until eligibility is confirmed for coworking rentals. The owner requested this adapter; Polar has not specifically approved or rejected the project. Software subscriptions and sandbox success do not establish rental eligibility. Do not disguise reservation charges as software. The helper deliberately does not set the approval flag. The mocked one-time adapter is tested, but it must not be advertised as activated while this gate is unresolved.
 
 Sources: [Polar sandbox](https://polar.sh/docs/integrate/sandbox), [delivery verification](https://polar.sh/docs/integrate/webhooks/delivery), [API version2026-10 specification](https://polar.sh/docs/openapi/2026-10.openapi.json), [acceptable-use policy](https://polar.sh/legal/acceptable-use-policy). API documentation was checked December16,2026.
+
+## Hosted activation checks — December 16, 2026
+
+The owner uploaded the encrypted sandbox settings directly to Render. Polar software checkout is enabled on the existing Free service, runtime source `55f1009`, deployment `dep-dch793uc6qcc73bpikn0`. Direct reservation eligibility stays disabled. Database, Local receipt settings, Brevo email and Reverb settings were preserved.
+
+Read-only release checks matched the exact frontend assets, 900 ETB / 9 USD plan prices and Local reservation options. One owned unpaid software invoice created a real hosted Polar sandbox checkout at the expected fixed USD price. Access stayed locked, with no subscription record or submitted payment. A correctly signed unsupported test event returned 202 without writing billing records; invalid and stale signatures returned 403, and the wrong API version returned 400. This checks the deployed signature boundary, not actual provider event delivery.
+
+A completed sandbox purchase, actual paid callback and customer-portal/lifecycle checks are still pending. Fixture tests cover these behaviors; do not describe them as externally verified yet. No real card, transfer, paid plan, booking or email was created by these checks. Secrets remain in the encrypted local setup and Render; no decrypted credential output is needed for verification.
