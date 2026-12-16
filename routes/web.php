@@ -10,6 +10,7 @@ Route::get('/spaces', $frontend);
 Route::get('/reservations', $frontend);
 Route::get('/studio', $frontend);
 Route::get('/admin', $frontend); // Shell only; every administrator API enforces authorization.
+Route::get('/billing', $frontend);
 Route::get('/password-reset/{token}', $frontend);
 Route::get('/bootstrap', function (Request $request) {
     return response()->json([
