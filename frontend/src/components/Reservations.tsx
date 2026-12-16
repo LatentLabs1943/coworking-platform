@@ -1,5 +1,6 @@
 import { useRealtimeRefresh } from '../realtime';
 import { CalendarLinks } from './CalendarLinks';
+import { PaymentDialog } from './PaymentDialog';
 import { useEffect, useState } from 'react';
 import { aborted, api, errorMessage } from '../api';
 import type { Booking, Page, User } from '../types';
@@ -9,6 +10,7 @@ import { Dialog, ErrorMessage, Pagination, useTask } from './common';
 export function Reservations({ user, spacePid, revision, onLogin, onCancel }: { user: User | null; spacePid?: string; revision: number; onLogin: () => void; onCancel: (booking: Booking) => void }) {
   const [page, setPage] = useState(1), [result, setResult] = useState<Page<Booking> | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [liveRevision, setLiveRevision] = useState(0);
+  const [payment, setPayment] = useState<Booking | null>(null);
   const liveStatus = useRealtimeRefresh(user && !spacePid ? 'reservations.' + user.pid : null, () => setLiveRevision(value => value + 1));
   useEffect(() => {
     if (!user) return;
@@ -23,8 +25,10 @@ export function Reservations({ user, spacePid, revision, onLogin, onCancel }: { 
   return <div aria-busy={busy}><div className="mb-4 flex flex-wrap items-center justify-between gap-3">{!spacePid && <p className="helper" role="status">{liveStatus}</p>}<button className="button" disabled={busy} onClick={() => setLiveRevision(value => value + 1)}>Refresh reservations</button></div><ErrorMessage message={error} />{busy && !result && <p role="status">Loading reservations…</p>}
     {result?.data.map(b => <article key={b.pid} className="mb-4 flex flex-wrap items-center gap-3 rounded-[10px] border border-line border-l-4 border-l-purple bg-white p-[19px] sm:flex-nowrap sm:gap-[25px] sm:p-6">
       <div className="basis-full sm:flex-1 sm:basis-0"><h3 className="mb-2">{b.resource.name}</h3><p className="mb-1.5">{b.resource.space_name} · {dateLabel(b.start_datetime)}</p><p className="mb-1.5">{b.start_datetime.slice(11)}–{b.rate_basis && b.rate_basis !== 'hourly' ? dateLabel(b.end_datetime) + ' ' : ''}{b.end_datetime.slice(11)} EAT · {money(b.total_amount)} ETB</p><span className="helper">{b.booking_reference}</span>{b.notes && <p className="helper">{b.notes}</p>}<CalendarLinks booking={b} /></div><span className="status">{b.status}{b.rate_basis && b.rate_basis !== 'hourly' ? ` · ${b.rate_basis} pass` : ''}</span>{b.can_cancel && <button className="button ml-auto" disabled={busy} onClick={() => onCancel(b)}>Cancel reservation</button>}
+      {!spacePid && b.status === 'confirmed' && b.can_cancel && <button className="button" onClick={() => setPayment(b)}>Payment options</button>}
     </article>)}
     {!busy && !error && result && !result.data.length && <div className="empty"><h3>No reservations yet.</h3><p>{spacePid ? 'Reservations for this space will appear here.' : 'Find a space and make room for your next good workday.'}</p></div>}
+    {payment && <PaymentDialog booking={payment} onClose={() => setPayment(null)} onPaid={() => setLiveRevision(value => value + 1)} />}
     {result && <Pagination page={result.current_page} last={result.last_page} onPage={setPage} busy={busy} />}
   </div>;
 }
