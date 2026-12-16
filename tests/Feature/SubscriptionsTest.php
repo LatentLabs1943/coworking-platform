@@ -17,7 +17,7 @@ beforeEach(function () {
         'billing.polar_enabled'=>true,'billing.polar_token'=>'synthetic-sandbox-token','billing.polar_webhook_secret'=>'whsec_'.base64_encode(str_repeat('s',32)),
         'billing.polar_organization_id'=>$this->org,'billing.polar_subscription_product_id'=>$this->product,'billing.polar_reservation_product_id'=>$this->reservationProduct,
         'billing.polar_reservations_approved'=>false]);
-    $this->subState=['id'=>$this->remoteSubscription,'modified_at'=>now()->toIso8601String(),'amount'=>900,'currency'=>'usd','recurring_interval'=>'month','recurring_interval_count'=>1,
+    $this->subState=['id'=>$this->remoteSubscription,'created_at'=>now()->toIso8601String(),'modified_at'=>now()->toIso8601String(),'amount'=>900,'currency'=>'usd','recurring_interval'=>'month','recurring_interval_count'=>1,
         'status'=>'active','current_period_start'=>now()->toIso8601String(),'current_period_end'=>now()->addMonthNoOverflow()->toIso8601String(),'product_id'=>$this->product,
         'customer_id'=>$this->customer,'checkout_id'=>$this->checkout,'cancel_at_period_end'=>false,
         'customer'=>['external_id'=>$this->manager->pid,'organization_id'=>$this->org]];
@@ -55,6 +55,32 @@ beforeEach(function () {
         'creditedPartyAccountNo'=>'251911****00','settledAmount'=>$amount.' Birr','paymentDate'=>now('Africa/Addis_Ababa')->format('d-m-Y H:i:s')],
         'receiverCheck'=>['match'=>true,'account'=>'match','name'=>'match'],'amountCheck'=>['match'=>true,'result'=>'exact','paid'=>$amount,'expected'=>$amount]];
     $this->actingAs($this->manager);
+});
+
+test('a new unmodified Polar subscription settles once using its creation timestamp', function () {
+    ($this->fakePolar)();
+    $this->postJson('/api/billing/invoices',['method'=>'global','consent'=>true])->assertOk();
+    $this->subState['modified_at']=null;
+    ($this->webhook)('subscription.created','evt_new_subscription')->assertStatus(202);
+    $this->getJson('/api/billing')->assertJsonPath('active',false);
+    ($this->webhook)('order.paid','evt_new_paid')->assertStatus(202);
+    $this->getJson('/api/billing')->assertJsonPath('active',true)->assertJsonPath('invoices.0.status','paid');
+    expect(SoftwareSubscription::first()->provider_modified_at->toIso8601String())->toBe($this->subState['created_at']);
+    ($this->webhook)('order.paid','evt_new_paid')->assertStatus(202);
+    expect(PaymentOrder::count())->toBe(1)->and(SoftwareSubscription::count())->toBe(1);
+});
+
+test('missing or invalid subscription creation timestamps cannot replace a null modification timestamp', function () {
+    ($this->fakePolar)();
+    $this->postJson('/api/billing/invoices',['method'=>'global','consent'=>true])->assertOk();
+    $this->subState['modified_at']=null;
+    foreach ([null,'invalid',now()->addHour()->toIso8601String()] as $created) {
+        $this->subState['created_at']=$created;
+        ($this->webhook)()->assertStatus(503);
+        expect(SoftwareSubscription::count())->toBe(0);
+        expect(DB::table('billing_webhook_receipts')->count())->toBe(0);
+        $this->getJson('/api/billing')->assertJsonPath('active',false)->assertJsonPath('invoices.0.status','unpaid');
+    }
 });
 
 test('local software invoice grants one month once and manual renewal extends the paid period', function () {
