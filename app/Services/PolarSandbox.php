@@ -64,6 +64,20 @@ class PolarSandbox
         },5);
         return $this->checkout($order);
     }
+    public function portal(User $user): string
+    {
+        abort_unless(self::enabled(),503,'Polar sandbox is not configured.');
+        $subscription = \App\Models\SoftwareSubscription::where('user_id',$user->id)->where('provider','polar')->first();
+        abort_unless($subscription && self::uuid($subscription->customer_id),409,'No existing Polar customer is linked to this account.');
+        try { $response = $this->client()->post('https://sandbox-api.polar.sh/v1/customer-sessions/', ['external_customer_id'=>$user->pid]); }
+        catch (\Throwable) { abort(503,'The sandbox customer portal is unavailable.'); }
+        $data = $response->json(); $url = is_array($data) ? ($data['customer_portal_url'] ?? null) : null;
+        $parts = is_string($url) ? parse_url($url) : false;
+        abort_unless(in_array($response->status(),[200,201],true) && is_array($data) && ($data['customer_id'] ?? null) === $subscription->customer_id
+            && $parts && ($parts['scheme'] ?? '') === 'https' && ($parts['host'] ?? '') === 'sandbox.polar.sh'
+            && !isset($parts['user']) && !isset($parts['pass']) && (!isset($parts['port']) || $parts['port'] === 443),503,'The sandbox portal response could not be verified.');
+        return $url;
+    }
     public function checkout(PaymentOrder $order): PaymentOrder
     {
         abort_unless(self::enabled() && $order->provider === 'polar' && $order->currency === 'USD',503,'Polar sandbox is not configured.');

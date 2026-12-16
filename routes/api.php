@@ -11,7 +11,13 @@ Route::post('/pass-quote',[BookingController::class,'passQuote'])->middleware('t
 Route::post('/quote',[BookingController::class,'quote'])->middleware('throttle:60,1');
 Route::get('/amenities',[TaxonomyController::class,'index']);
 Route::get('/equipment',[TaxonomyController::class,'index']);
+Route::post('/billing/webhooks/polar', \App\Http\Controllers\PolarWebhookController::class)->middleware('throttle:billing-webhooks');
 Route::middleware('auth:sanctum')->group(function(){
+    Route::get('/billing', [\App\Http\Controllers\BillingController::class,'show']);
+    Route::post('/billing/invoices', [\App\Http\Controllers\BillingController::class,'invoice'])->middleware('throttle:payment-orders');
+    Route::post('/billing/portal', [\App\Http\Controllers\BillingController::class,'portal'])->middleware('throttle:payment-orders');
+    Route::get('/billing/insights', [\App\Http\Controllers\BillingController::class,'insights']);
+    Route::get('/billing/export', [\App\Http\Controllers\BillingController::class,'export'])->middleware('throttle:payment-orders');
     Route::get('/bookings/{pid}/payment', [\App\Http\Controllers\PaymentController::class, 'show']);
     Route::post('/bookings/{pid}/payment', [\App\Http\Controllers\PaymentController::class, 'open'])->middleware('throttle:payment-orders');
     Route::post('/payments/{pid}/telebirr', [\App\Http\Controllers\PaymentController::class, 'verify'])->middleware('throttle:receipt-verification');
