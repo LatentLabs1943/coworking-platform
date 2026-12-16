@@ -11,12 +11,12 @@ class AiCatalog
         $facts=[];
         foreach ($query->limit(8)->get() as $space) {
             $text=mb_substr($space->name,0,100).' — '.mb_substr($space->location,0,180).'. '.mb_substr($space->description ?? '',0,600);
-            $amenities=$space->amenities->take(6)->map(fn($a)=>mb_substr($a->name,0,50))->implode(', ');
+            $amenities=$space->amenities->sortBy('id')->take(6)->map(fn($a)=>mb_substr($a->name,0,50))->implode(', ');
             if ($amenities) $text.=' Listed amenities: '.$amenities.'.';
             $facts[]=['id'=>'space:'.$space->pid,'space_pid'=>$space->pid,'title'=>$space->name,'text'=>$text];
-            foreach ($space->meeting_rooms->take(2) as $room) {
+            foreach ($space->meeting_rooms->filter(fn($room)=>$room->status->value==='available')->sortBy('id')->take(2) as $room) {
                 $facts[]=['id'=>'room:'.$room->pid,'space_pid'=>$space->pid,'title'=>$space->name.' · '.$room->name,
-                    'text'=>mb_substr($room->name,0,100).' at '.mb_substr($space->name,0,100).' has a listed capacity of '.$room->capacity.' people. Listed equipment: '.$room->equipment->take(6)->map(fn($e)=>mb_substr($e->name,0,50))->implode(', ').'. Catalog details do not confirm time-slot availability.'];
+                    'text'=>mb_substr($room->name,0,100).' at '.mb_substr($space->name,0,100).' has a listed capacity of '.$room->capacity.' people. Listed equipment: '.$room->equipment->sortBy('id')->take(6)->map(fn($e)=>mb_substr($e->name,0,50))->implode(', ').'. Catalog details do not confirm time-slot availability.'];
             }
         }
         if (!$only) foreach ([
