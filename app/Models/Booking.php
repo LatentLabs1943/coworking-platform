@@ -42,6 +42,8 @@ class Booking extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function paymentOrder() { return $this->hasOne(PaymentOrder::class); }
+
     public function bookable()
     {
         return $this->morphTo();

@@ -27,6 +27,6 @@ class Presenter
             'end_datetime'=>$b->end_datetime->setTimezone(AvailabilityService::ZONE)->format('Y-m-d\TH:i'),
             'total_amount'=>$b->total_amount,'rate_basis'=>$b->rate_basis,'currency'=>'ETB','status'=>$b->status->value,'notes'=>$b->notes,
             'can_cancel'=>in_array($b->status->value,['pending','confirmed']) && $b->start_datetime->isFuture(),
-            'cancelled_at'=>$b->cancelled_at?->toIso8601String()];
+            'cancelled_at'=>$b->cancelled_at?->toIso8601String(), 'payment_status'=>$b->paymentOrder?->status];
     }
 }
