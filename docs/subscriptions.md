@@ -2,7 +2,7 @@
 
 This milestone adds Studio Plus software billing for space operators and a sandbox-only Global/USD reservation-checkout adapter. Existing desk/month passes are reservations; Studio Plus is a separate software plan. Its features are scoped reservation summaries and CSV export. It does not assign administrator/manager roles or block existing reservations/history/basic studio operations when access expires.
 
-Local reservation receipt verification is deployed and configured; no live receipt lookup or real transfer has been performed during this release. Subscription and Polar behavior in this branch is verified with isolated fixtures until the sandbox connection and deployment are checked. Never describe mock acceptance as a successful external payment.
+Local reservation receipt verification is deployed and configured; no live receipt lookup or real transfer has been performed during this release. Polar sandbox checkout, paid callback, subscription access and the owned customer portal are externally verified. Renewal, cancellation and refund lifecycles remain fixture-tested. Never describe mock acceptance as a successful external payment.
 
 ## Pricing and periods
 
@@ -56,8 +56,12 @@ Sources: [Polar sandbox](https://polar.sh/docs/integrate/sandbox), [delivery ver
 
 ## Hosted activation checks — December 16, 2026
 
-The owner uploaded the encrypted sandbox settings directly to Render. Polar software checkout is enabled on the existing Free service, runtime source `55f1009`, deployment `dep-dch793uc6qcc73bpikn0`. Direct reservation eligibility stays disabled. Database, Local receipt settings, Brevo email and Reverb settings were preserved.
+The owner uploaded the encrypted sandbox settings directly to Render. Polar software checkout is enabled on the existing Free service, runtime source `08d6c7f`, deployment `dep-dch7lkgu01pc7389lgl0`. Direct reservation eligibility stays disabled. Database, Local receipt settings, Brevo email and Reverb settings were preserved.
 
-Read-only release checks matched the exact frontend assets, 900 ETB / 9 USD plan prices and Local reservation options. One owned unpaid software invoice created a real hosted Polar sandbox checkout at the expected fixed USD price. Access stayed locked, with no subscription record or submitted payment. A correctly signed unsupported test event returned 202 without writing billing records; invalid and stale signatures returned 403, and the wrong API version returned 400. This checks the deployed signature boundary, not actual provider event delivery.
+Release checks matched the exact frontend assets, 900 ETB / 9 USD plan prices and Local reservation options. Before payment, one owned software invoice created a hosted Polar sandbox checkout while access stayed locked. A correctly signed unsupported test event returned 202 without writing billing records; invalid and stale signatures returned 403, and the wrong API version returned 400.
 
-A completed sandbox purchase, actual paid callback and customer-portal/lifecycle checks are still pending. Fixture tests cover these behaviors; do not describe them as externally verified yet. No real card, transfer, paid plan, booking or email was created by these checks. Secrets remain in the encrypted local setup and Render; no decrypted credential output is needed for verification.
+The owner completed that checkout with test details. The first paid callback exposed a valid provider edge case: a new subscription can have `modified_at:null`. The handler now uses the validated authoritative `created_at` in that case, retaining the timestamp, ownership, price and paid-invoice checks. Regression tests cover settlement/replay and invalid or future fallback dates. Exact-source CI49788928444 passes 117 backend tests /581 assertions on SQLite/PostgreSQL,36 React tests, independent writers, audits and the combined running Docker/Reverb image.
+
+Redelivery of the existing paid event activated the same invoice without another checkout. Final read-only checks confirm one paid software invoice, one active subscription, matching invoice/plan period ends, unlocked reports and a valid two-row CSV response. The actual owned customer portal shows the paid9USD/month plan renewing January16,2027. Duplicate handling is covered by automated tests; an additional external duplicate replay was not performed.
+
+Renewal, cancellation and refund lifecycle checks remain fixture-tested. No real money moved, and no second checkout, reservation or application email was created during verification. Secrets remain in the encrypted local setup and Render; no decrypted credential output is needed. This fictional demo remains on Free infrastructure with sleep/restart limitations.
