@@ -1,5 +1,6 @@
 import { RealtimeProvider } from './realtime';
 import { Landing } from './components/Landing';
+import { ReservationPlanner } from './components/ReservationPlanner';
 import { Billing } from './components/Billing';
 import { SpaceGuide } from './components/SpaceGuide';
 import { AdminWorkspace } from './components/AdminWorkspace';
@@ -17,7 +18,7 @@ import type { StudioCatalog } from './components/Studio';
 import { ResourceForm, SpaceForm, TaxonomyDialog } from './components/StudioForms';
 import { ErrorMessage, useTask } from './components/common';
 
-type Modal = { kind: 'maintenance'; resource: Resource } | { kind: 'admin'; mode: 'accounts' | 'mail' } | { kind: 'auth'; mode: AuthMode; pending?: Resource } | { kind: 'details'; space: Space } | { kind: 'booking'; resource: Resource } | { kind: 'cancel'; booking: Booking } | { kind: 'space'; space?: Space; catalog: StudioCatalog } | { kind: 'resource'; space: Space; type: ResourceType; resource?: Resource; catalog: StudioCatalog } | { kind: 'taxonomy'; taxonomy: Taxonomy; catalog: StudioCatalog };
+type Modal = { kind: 'maintenance'; resource: Resource } | { kind: 'admin'; mode: 'accounts' | 'mail' } | { kind: 'auth'; mode: AuthMode; pending?: Resource } | { kind: 'details'; space: Space } | { kind: 'booking'; resource: Resource; initialStart?: string } | { kind: 'cancel'; booking: Booking } | { kind: 'space'; space?: Space; catalog: StudioCatalog } | { kind: 'resource'; space: Space; type: ResourceType; resource?: Resource; catalog: StudioCatalog } | { kind: 'taxonomy'; taxonomy: Taxonomy; catalog: StudioCatalog };
 const paths: Record<View, string> = { landing: '/', explore: '/spaces', bookings: '/reservations', manage: '/studio', admin: '/admin', billing: '/billing', guide: '/guide' };
 const currentView = (): View => (Object.entries(paths).find(([, path]) => path === location.pathname)?.[0] as View) || 'explore';
 export function App() {
@@ -56,7 +57,7 @@ export function App() {
       {view === 'landing' && <Landing demo={session.demo_catalog} onExplore={() => navigate('explore')} onSignIn={() => setModal({ kind: 'auth', mode: 'login' })} />}
       {view === 'admin' && session.user?.role !== 'admin' && <section className="empty"><p className="eyebrow text-purple">RESTRICTED WORKSPACE</p><h1 className="page-title">Administrator access required.</h1><p>Sign in with an administrator account to open this dashboard.</p>{!session.user && <button className="button button-dark" onClick={() => setModal({ kind: 'auth', mode: 'login' })}>Administrator sign in</button>}</section>}
       {view === 'explore' && <Explore key={revision} demo={session.demo_catalog} onBook={book} onDetails={space => setModal({ kind: 'details', space })} />}
-      {view === 'bookings' && <section><div className="section-heading"><div><p className="eyebrow">ON YOUR CALENDAR</p><h1 className="page-title">Your reservations.</h1></div></div><Reservations key={session.user?.pid || 'guest'} user={session.user} revision={revision} onLogin={() => setModal({ kind: 'auth', mode: 'login' })} onCancel={booking => setModal({ kind: 'cancel', booking })} /></section>}
+      {view === 'bookings' && <section><div className="section-heading"><div><p className="eyebrow">ON YOUR CALENDAR</p><h1 className="page-title">Your reservations.</h1></div></div><ReservationPlanner revision={revision} onBook={(resource, initialStart) => setModal(session.user ? { kind: 'booking', resource, initialStart } : { kind: 'auth', mode: 'login', pending: resource })} /><h2 className="mt-8">Your bookings &amp; receipts</h2><Reservations key={session.user?.pid || 'guest'} user={session.user} revision={revision} onLogin={() => setModal({ kind: 'auth', mode: 'login' })} onCancel={booking => setModal({ kind: 'cancel', booking })} /></section>}
       {view === 'manage' && manager && session.user && <Studio onMaintenance={resource => setModal({ kind: 'maintenance', resource })} onAdmin={mode => setModal({ kind: 'admin', mode })} user={session.user} revision={revision} onSpace={(space, catalog) => setModal({ kind: 'space', space, catalog })} onResource={(space, type, resource, catalog) => setModal({ kind: 'resource', space, type, resource, catalog })} onTaxonomy={(taxonomy, catalog) => setModal({ kind: 'taxonomy', taxonomy, catalog })} onCancel={booking => setModal({ kind: 'cancel', booking })} />}
       {view === 'manage' && !manager && <section className="empty"><h1 className="page-title">Studio access required.</h1><p>Sign in as an assigned space manager or administrator.</p></section>}
       {view === 'admin' && session.user?.role === 'admin' && <AdminWorkspace user={session.user} onChanged={changed}><Studio onMaintenance={resource => setModal({ kind: 'maintenance', resource })} onAdmin={mode => setModal({ kind: 'admin', mode })} user={session.user} revision={revision} onSpace={(space, catalog) => setModal({ kind: 'space', space, catalog })} onResource={(space, type, resource, catalog) => setModal({ kind: 'resource', space, type, resource, catalog })} onTaxonomy={(taxonomy, catalog) => setModal({ kind: 'taxonomy', taxonomy, catalog })} onCancel={booking => setModal({ kind: 'cancel', booking })} /></AdminWorkspace>}
@@ -67,7 +68,7 @@ export function App() {
     {modal?.kind === 'maintenance' && <MaintenanceDialog resource={modal.resource} onClose={close} onChanged={changed} />}
     {modal?.kind === 'auth' && <AuthDialog initialMode={modal.mode} recoveryEnabled={session.recovery_enabled} onClose={close} notify={setNotice} onAuthenticated={data => { setSession(data); changed(); setModal(modal.pending ? { kind: 'booking', resource: modal.pending } : null); }} />}
     {modal?.kind === 'details' && <SpaceDetails space={modal.space} onClose={close} />}
-    {modal?.kind === 'booking' && <BookingDialog resource={modal.resource} demo={session.demo_catalog} onClose={close} onHistory={() => { close(); changed(); navigate('bookings'); }} />}
+    {modal?.kind === 'booking' && <BookingDialog initialStart={modal.initialStart} resource={modal.resource} demo={session.demo_catalog} onClose={close} onHistory={() => { close(); changed(); navigate('bookings'); }} />}
     {modal?.kind === 'cancel' && <CancelDialog booking={modal.booking} onClose={close} onSaved={saved} />}
     {modal?.kind === 'space' && <SpaceForm space={modal.space} admin={session.user?.role === 'admin'} managers={modal.catalog.managers} amenities={modal.catalog.amenities} onClose={close} onSaved={saved} />}
     {modal?.kind === 'resource' && <ResourceForm space={modal.space} type={modal.type} resource={modal.resource} equipment={modal.catalog.equipment} onClose={close} onSaved={saved} />}
