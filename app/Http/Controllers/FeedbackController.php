@@ -40,7 +40,8 @@ class FeedbackController extends Controller
         $b=Booking::where('pid',$pid)->firstOrFail();abort_unless($b->user_id===$r->user()->id,403);
         abort_unless($b->status->value==='confirmed' && $b->end_datetime->lte(now()),409,'Feedback opens after a confirmed reservation has ended.');
         $data=$r->validate(['rating'=>'required|integer|between:1,5','comment'=>'required|string|min:20|max:1600','ai_consent'=>'required|boolean']);
-        try { $f=BookingFeedback::create($data+['booking_id'=>$b->id]); }
+        // Roll back the failed insert/savepoint before returning a duplicate conflict on PostgreSQL.
+        try { $f=DB::transaction(fn()=>BookingFeedback::create($data+['booking_id'=>$b->id])); }
         catch (UniqueConstraintViolationException) { abort(409,'Feedback already exists for this reservation.'); }
         return $this->response($this->present($f->load('booking.bookable.space'),$r->user()),201);
     }
