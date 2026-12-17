@@ -1,26 +1,93 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FullCalendar from '@fullcalendar/react';
+import type { CalendarRef, DatesSetInfo, EventClickInfo } from '@fullcalendar/react';
+import dayGrid from '@fullcalendar/react/daygrid';
+import timeGrid from '@fullcalendar/react/timegrid';
+import interaction from '@fullcalendar/react/interaction';
+import monarch from '@fullcalendar/react/themes/monarch';
+import '@fullcalendar/react/skeleton.css';
+import '@fullcalendar/react/themes/monarch/theme.css';
+import '@fullcalendar/react/themes/monarch/palettes/purple.css';
 import { api, aborted, errorMessage } from '../api';
-import type { Availability, Resource } from '../types';
-import { eatDate, dateLabel } from '../utils';
+import type { Resource } from '../types';
+import { eatDate } from '../utils';
 import { ErrorMessage } from './common';
 
-const shift = (date: string, days: number) => new Date(Date.parse(date + 'T12:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+export type CalendarState = 'available' | 'reserved' | 'maintenance' | 'elapsed' | 'unavailable';
+export interface CalendarInterval { start: string; end: string; state: CalendarState }
+const labels: Record<CalendarState, string> = { available: 'Available', reserved: 'Booked', maintenance: 'Maintenance', elapsed: 'Past time', unavailable: 'Unavailable' };
+const colors: Record<CalendarState, [string, string]> = { available: ['#e7f1d5', '#33471b'], reserved: ['#e6def7', '#4d347d'], maintenance: ['#fff0d1', '#785012'], elapsed: ['#f0eff3', '#706b7c'], unavailable: ['#f0eff3', '#706b7c'] };
+const shift = (date: string, days: number) => new Date(Date.parse(date + 'T12:00Z') + days * 86400000).toISOString().slice(0, 10);
+const plusHalfHour = (time: string) => new Date(Date.parse(time + ':00Z') + 1800000).toISOString().slice(0, 16);
+const views = [['dayGridMonth', 'Month'], ['timeGridWeek', 'Week'], ['timeGridDay', 'Day']] as const;
+export function calendarEvents(intervals: CalendarInterval[], month: boolean, selected: string) {
+  return intervals.flatMap(interval => {
+    const pieces: CalendarInterval[] = [];
+    if (!month && interval.state === 'available') {
+      for (let start = interval.start; start < interval.end; start = plusHalfHour(start)) pieces.push({ ...interval, start, end: plusHalfHour(start) < interval.end ? plusHalfHour(start) : interval.end });
+    } else pieces.push(interval);
+    return pieces.map(piece => ({
+      id: piece.start + piece.state, start: piece.start, end: piece.end, title: labels[piece.state],
+      color: piece.start === selected && piece.state === 'available' ? '#d9e674' : colors[piece.state][0],
+      contrastColor: colors[piece.state][1], extendedProps: { state: piece.state },
+    }));
+  });
+}
 export function AvailabilityCalendar({ resource, date, selected, disabled, onChoose, revision = 0, onRefresh }: { revision?: number; onRefresh?: () => void; resource: Resource; date: string; selected: string; disabled: boolean; onChoose: (day: string, time: string) => void }) {
-  const [first, setFirst] = useState(date), [days, setDays] = useState<Availability[]>([]), [busy, setBusy] = useState(true), [error, setError] = useState(''), [refresh, setRefresh] = useState(0);
-  useEffect(() => { if (date < first || date > shift(first, 6)) setFirst(date); }, [date, first]);
+  const calendar = useRef<CalendarRef>(null);
+  const previousDate = useRef(date);
+  const [view, setView] = useState('timeGridWeek'), [title, setTitle] = useState('Your work calendar');
+  const [range, setRange] = useState({ start: '', end: '' }), [intervals, setIntervals] = useState<CalendarInterval[]>([]);
+  const [busy, setBusy] = useState(true), [error, setError] = useState(''), [refresh, setRefresh] = useState(0), [notice, setNotice] = useState('');
+  const today = eatDate();
+  const validRange = useMemo(() => ({ start: today.slice(0, 7) + '-01', end: shift(today, 91) }), [today]);
+  const datesSet = useCallback((info: DatesSetInfo) => {
+    setTitle(info.view.title); setView(info.view.type);
+    const start = info.startStr.slice(0, 10), end = info.endStr.slice(0, 10);
+    setRange(old => old.start === start && old.end === end ? old : { start, end });
+  }, []);
   useEffect(() => {
-    const controller = new AbortController(); setBusy(true); setDays([]); setError('');
-    void api<{ days: Availability[] }>('/api/availability/week?' + new URLSearchParams({ type: resource.type, resource_pid: resource.pid, date: first }), 'GET', undefined, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setDays(data.days || []); })
+    if (!range.start) return;
+    const controller = new AbortController(); setBusy(true); setIntervals([]); setError(''); setNotice('');
+    void api<{ events: CalendarInterval[] }>('/api/availability/calendar?' + new URLSearchParams({ type: resource.type, resource_pid: resource.pid, ...range }), 'GET', undefined, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setIntervals(data.events || []); })
       .catch(e => { if (!controller.signal.aborted && !aborted(e)) setError(errorMessage(e)); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
-  }, [resource, first, refresh, revision]);
-  const times = [...new Set(days.flatMap(day => day.slots.map(slot => slot.start.slice(11))))].sort();
-  function page(amount: number) { const next = shift(first, amount); const day = next < eatDate() ? eatDate() : next; onChoose(day, ''); setFirst(day); }
-  return <section className="my-5 rounded-xl border border-line bg-white" aria-label="Availability calendar" aria-busy={busy}>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4"><div><h3 className="mb-1 text-base">Plan your workweek</h3><p className="helper">From {dateLabel(first + 'T12:00')} · EAT</p></div><div className="flex gap-2"><button className="button px-3" type="button" disabled={busy || disabled || first <= eatDate()} onClick={() => page(-7)} aria-label="Previous calendar week">←</button><button className="button px-3" type="button" disabled={busy || disabled || shift(first, 7) > shift(eatDate(), 90)} onClick={() => page(7)} aria-label="Next calendar week">→</button><button className="button px-3" type="button" disabled={busy || disabled} onClick={() => onRefresh ? onRefresh() : setRefresh(value => value + 1)}>Refresh</button></div></div>
-    <ErrorMessage message={error} />{busy ? <p className="p-4 helper" role="status">Loading the calendar…</p> : <div className="max-h-[360px] overflow-auto rounded-b-xl" tabIndex={0} aria-label="Scrollable weekly time slots"><table className="w-full min-w-[650px] border-collapse text-center text-xs"><caption className="sr-only">Available half-hour start times. Choose a time, then check the total for your full stay.</caption><thead className="sticky top-0 z-1 bg-lilac"><tr><th className="sticky left-0 z-2 bg-lilac p-3" scope="col">EAT</th>{days.map(day => <th key={day.date} scope="col" className={'p-3 ' + (date === day.date ? 'bg-lime' : '')}>{new Date(day.date + 'T12:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</th>)}</tr></thead><tbody>{times.map(time => <tr key={time}><th scope="row" className="sticky left-0 z-1 border-t border-line bg-white p-2 font-normal text-muted">{time}</th>{days.map(day => { const slot = day.slots.find(value => value.start.slice(11) === time); return <td className="border-t border-line p-1" key={day.date}>{slot ? <button type="button" disabled={disabled || !slot.available} onClick={() => onChoose(day.date, slot.start)} aria-pressed={selected === slot.start} aria-label={`${day.date} ${time} ${slot.available ? 'available' : slot.reason || 'reserved'}`} className={'w-full rounded px-2 py-2 disabled:bg-lilac disabled:text-muted ' + (selected === slot.start ? 'bg-purple text-white' : 'bg-[#eef3df] text-ink')}>{slot.available ? 'Available' : slot.reason === 'maintenance' ? 'Maintenance' : 'Reserved'}</button> : <span className="text-muted">Closed</span>}</td>; })}</tr>)}</tbody></table>{!times.length && <p className="helper p-4">No opening hours remain in this week. Try another date.</p>}</div>}
-    <p className="helper border-t border-line p-3">Availability snapshot · Green times are possible starts. Your full duration is checked before confirmation. Scroll across for every day.</p>
+  }, [resource.pid, resource.type, range, refresh, revision]);
+  useEffect(() => {
+    if (date && date !== previousDate.current) calendar.current?.getApi().gotoDate(date);
+    previousDate.current = date;
+  }, [date]);
+  function pick(info: EventClickInfo) {
+    if (busy || disabled) return;
+    const start = info.event.startStr.slice(0, 16), state = info.event.extendedProps.state as CalendarState;
+    if (view === 'dayGridMonth') { calendar.current?.getApi().changeView('timeGridDay', start.slice(0, 10)); return; }
+    if (state !== 'available') { setNotice(`${labels[state]} · ${start.slice(11)}–${info.event.endStr.slice(11, 16)} EAT. Choose a green time instead.`); return; }
+    setNotice(`Selected ${start.slice(0, 10)} at ${start.slice(11)} EAT. Check your full duration below.`);
+    onChoose(start.slice(0, 10), start);
+  }
+  return <section className="co-calendar my-5 min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_30px_#24203306]" aria-label="Availability calendar" aria-busy={busy}>
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line p-4 sm:p-5">
+      <div><p className="eyebrow mb-1 text-[10px] text-purple">MAKE ROOM IN YOUR DAY</p><h3 className="mb-0 text-xl">{title}</h3><p className="helper mt-1 text-xs">{resource.name} · Addis Ababa / EAT</p></div>
+      <div className="flex rounded-xl bg-lilac p-1" role="group" aria-label="Calendar view">{views.map(([id, label]) => <button key={id} type="button" className={'rounded-lg px-3 py-2 text-sm font-semibold ' + (view === id ? 'bg-white text-ink shadow-sm' : 'text-muted')} aria-pressed={view === id} disabled={disabled} onClick={() => calendar.current?.getApi().changeView(id)}>{label}</button>)}</div>
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><div className="flex items-center gap-2"><button type="button" className="icon-button" aria-label="Previous calendar period" disabled={disabled || range.start <= today} onClick={() => calendar.current?.getApi().prev()}>←</button><button type="button" className="text-button no-underline" disabled={disabled} onClick={() => calendar.current?.getApi().gotoDate(today)}>Today</button><button type="button" className="icon-button" aria-label="Next calendar period" disabled={disabled || range.end > shift(today, 90)} onClick={() => calendar.current?.getApi().next()}>→</button></div><button className="text-button" type="button" disabled={disabled || busy} onClick={() => onRefresh ? onRefresh() : setRefresh(n => n + 1)}>Refresh calendar</button></div>
+    <div className="flex flex-wrap gap-x-4 gap-y-2 px-5 pb-4 text-xs">{(['available', 'reserved', 'maintenance'] as const).map(state => <span className="flex items-center gap-2" key={state}><span className="size-2.5 rounded-full" style={{ background: colors[state][1] }} />{labels[state]}</span>)}<span className="text-muted">Blank hours: closed · Grey: past/unavailable</span></div>
+    <div className="px-3"><ErrorMessage message={error} /></div>
+    <p className="sr-only" role="status">{busy ? 'Loading calendar availability…' : notice || 'Calendar ready. Choose an available time; in Month view choose an interval to open that day.'}</p>
+    <div className="calendar-surface relative overflow-x-auto px-2 pb-2 sm:px-4 sm:pb-4">
+      {busy && <div className="absolute inset-x-4 top-2 z-10 rounded-lg border border-line bg-white/95 p-3 text-center text-sm shadow-sm">Loading availability…</div>}
+      <div style={{ minWidth: view === 'timeGridWeek' ? 760 : undefined }}><FullCalendar ref={calendar} plugins={[monarch, dayGrid, timeGrid, interaction]} initialView="timeGridWeek" initialDate={date}
+        timeZone="Africa/Addis_Ababa" headerToolbar={false} height={600} firstDay={1} allDaySlot={false} slotMinTime="00:00:00" slotMaxTime="24:00:00"
+        scrollTime="08:00:00" slotDuration="00:30:00" slotHeaderInterval="01:00:00" slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+        dayHeaderFormat={{ weekday: 'short', day: 'numeric' }}
+        validRange={validRange} datesSet={datesSet} nowIndicator={true} editable={false} dayMaxEvents={3}
+        events={calendarEvents(intervals, view === 'dayGridMonth', selected)} eventClick={pick} eventInteractive={true}
+        dateClick={info => { if (view === 'dayGridMonth' && !busy && !disabled) calendar.current?.getApi().changeView('timeGridDay', info.dateStr.slice(0, 10)); }}
+        eventContent={info => <span className="block overflow-hidden px-1 py-0.5 text-[11px] leading-tight"><strong className="block truncate">{info.event.title}</strong><span className="truncate">{info.event.startStr.slice(11, 16)}–{info.event.endStr.slice(11, 16)}</span></span>}
+      /></div>
+    </div>
+    <div className="border-t border-line bg-lilac/50 p-4 text-xs leading-relaxed text-muted">{notice || 'Choose a green interval to start a reservation. Month view opens the selected day. Scroll across the week on small screens.'}<br />Live availability snapshot · Your complete stay and price are checked again before confirmation.</div>
   </section>;
 }
