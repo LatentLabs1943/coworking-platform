@@ -7,7 +7,7 @@ class BookingController extends Controller
 {
     public function index(Request $request)
     {
-        $query=Booking::with(['bookable.space', 'paymentOrder']);
+        $query=Booking::with(['bookable.space', 'paymentOrder', 'feedback']);
         if($request->filled('space_pid')) {
             $space=Space::where('pid',$request->string('space_pid'))->firstOrFail();
             Access::manage($request->user(),$space);
