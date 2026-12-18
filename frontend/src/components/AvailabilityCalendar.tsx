@@ -16,7 +16,13 @@ import { ErrorMessage } from './common';
 export type CalendarState = 'available' | 'reserved' | 'maintenance' | 'elapsed' | 'unavailable';
 export interface CalendarInterval { start: string; end: string; state: CalendarState }
 const labels: Record<CalendarState, string> = { available: 'Available', reserved: 'Booked', maintenance: 'Maintenance', elapsed: 'Past time', unavailable: 'Unavailable' };
-const colors: Record<CalendarState, [string, string]> = { available: ['#e7f1d5', '#33471b'], reserved: ['#e6def7', '#4d347d'], maintenance: ['#fff0d1', '#785012'], elapsed: ['#f0eff3', '#706b7c'], unavailable: ['#f0eff3', '#706b7c'] };
+const colors: Record<CalendarState, [string, string]> = {
+  available: ['var(--calendar-available-bg)', 'var(--calendar-available-text)'],
+  reserved: ['var(--calendar-reserved-bg)', 'var(--calendar-reserved-text)'],
+  maintenance: ['var(--calendar-maintenance-bg)', 'var(--calendar-maintenance-text)'],
+  elapsed: ['var(--calendar-muted-bg)', 'var(--calendar-muted-text)'],
+  unavailable: ['var(--calendar-muted-bg)', 'var(--calendar-muted-text)'],
+};
 const shift = (date: string, days: number) => new Date(Date.parse(date + 'T12:00Z') + days * 86400000).toISOString().slice(0, 10);
 const plusHalfHour = (time: string) => new Date(Date.parse(time + ':00Z') + 1800000).toISOString().slice(0, 16);
 const views = [['dayGridMonth', 'Month'], ['timeGridWeek', 'Week'], ['timeGridDay', 'Day']] as const;
@@ -29,7 +35,7 @@ export function calendarEvents(intervals: CalendarInterval[], month: boolean, se
     return pieces.map(piece => ({
       id: piece.start + piece.state, start: piece.start, end: piece.end, title: labels[piece.state],
       color: piece.start === selected && piece.state === 'available' ? '#d9e674' : colors[piece.state][0],
-      contrastColor: colors[piece.state][1], extendedProps: { state: piece.state },
+      contrastColor: piece.start === selected && piece.state === 'available' ? '#33471b' : colors[piece.state][1], extendedProps: { state: piece.state },
     }));
   });
 }
@@ -67,17 +73,17 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
     setNotice(`Selected ${start.slice(0, 10)} at ${start.slice(11)} EAT. Check your full duration below.`);
     onChoose(start.slice(0, 10), start);
   }
-  return <section className="co-calendar my-5 min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_30px_#24203306]" aria-label="Availability calendar" aria-busy={busy}>
+  return <section className="co-calendar my-5 min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_30px_#24203306]" aria-label="Availability calendar" aria-busy={busy}>
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line p-4 sm:p-5">
       <div><p className="eyebrow mb-1 text-[10px] text-purple">MAKE ROOM IN YOUR DAY</p><h3 className="mb-0 text-xl">{title}</h3><p className="helper mt-1 text-xs">{resource.name} · Addis Ababa / EAT</p></div>
-      <div className="flex rounded-xl bg-lilac p-1" role="group" aria-label="Calendar view">{views.map(([id, label]) => <button key={id} type="button" className={'rounded-lg px-3 py-2 text-sm font-semibold ' + (view === id ? 'bg-white text-ink shadow-sm' : 'text-muted')} aria-pressed={view === id} disabled={disabled} onClick={() => calendar.current?.getApi().changeView(id)}>{label}</button>)}</div>
+      <div className="flex rounded-xl bg-lilac p-1" role="group" aria-label="Calendar view">{views.map(([id, label]) => <button key={id} type="button" className={'rounded-lg px-3 py-2 text-sm font-semibold ' + (view === id ? 'bg-surface text-ink shadow-sm' : 'text-muted')} aria-pressed={view === id} disabled={disabled} onClick={() => calendar.current?.getApi().changeView(id)}>{label}</button>)}</div>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><div className="flex items-center gap-2"><button type="button" className="icon-button" aria-label="Previous calendar period" disabled={disabled || range.start <= today} onClick={() => calendar.current?.getApi().prev()}>←</button><button type="button" className="text-button no-underline" disabled={disabled} onClick={() => calendar.current?.getApi().gotoDate(today)}>Today</button><button type="button" className="icon-button" aria-label="Next calendar period" disabled={disabled || range.end > shift(today, 90)} onClick={() => calendar.current?.getApi().next()}>→</button></div><button className="text-button" type="button" disabled={disabled || busy} onClick={() => onRefresh ? onRefresh() : setRefresh(n => n + 1)}>Refresh calendar</button></div>
     <div className="flex flex-wrap gap-x-4 gap-y-2 px-5 pb-4 text-xs">{(['available', 'reserved', 'maintenance'] as const).map(state => <span className="flex items-center gap-2" key={state}><span className="size-2.5 rounded-full" style={{ background: colors[state][1] }} />{labels[state]}</span>)}<span className="text-muted">Blank hours: closed · Grey: past/unavailable</span></div>
     <div className="px-3"><ErrorMessage message={error} /></div>
     <p className="sr-only" role="status">{busy ? 'Loading calendar availability…' : notice || 'Calendar ready. Choose an available time; in Month view choose an interval to open that day.'}</p>
     <div className="calendar-surface relative overflow-x-auto px-2 pb-2 sm:px-4 sm:pb-4">
-      {busy && <div className="absolute inset-x-4 top-2 z-10 rounded-lg border border-line bg-white/95 p-3 text-center text-sm shadow-sm">Loading availability…</div>}
+      {busy && <div className="absolute inset-x-4 top-2 z-10 rounded-lg border border-line bg-surface/95 p-3 text-center text-sm shadow-sm">Loading availability…</div>}
       <div style={{ minWidth: view === 'timeGridWeek' ? 760 : undefined }}><FullCalendar ref={calendar} plugins={[monarch, dayGrid, timeGrid, interaction]} initialView="timeGridWeek" initialDate={date}
         timeZone="Africa/Addis_Ababa" headerToolbar={false} height={600} firstDay={1} allDaySlot={false} slotMinTime="00:00:00" slotMaxTime="24:00:00"
         scrollTime="08:00:00" slotDuration="00:30:00" slotHeaderInterval="01:00:00" slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
