@@ -48,6 +48,18 @@ jobs:
           DB_USERNAME: postgres
           DB_PASSWORD: test-only-password
       - run: composer audit --locked
+      - name: Prepare synthetic database recovery fixtures
+        run: php scripts/seed_restore_drill.php
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: coworking_tests
+          DB_USERNAME: postgres
+          DB_PASSWORD: test-only-password
+      - name: Restore into a second disposable PostgreSQL database
+        run: python3 scripts/check_restore.py '${{ job.services.postgres.id }}'
       - name: Check JavaScript syntax
         run: for file in public/*.js; do node --check "$file"; done
       - name: Add synthetic secret-file exclusion probes
@@ -67,6 +79,7 @@ jobs:
             -e 'DB_URL=postgresql://postgres:test-only-password@127.0.0.1:5432/coworking_tests' \
             coworking-check
           python3 scripts/check_http.py http://127.0.0.1
+          python3 scripts/check_public_operations.py http://127.0.0.1
           python3 -m pip install websockets==17.4
           REVERB_TEST_APP_ID=ci-reverb REVERB_TEST_SECRET=ci-reverb-signing-secret python3 scripts/check_reverb.py http://127.0.0.1 --ci
           docker stats --no-stream --format '{{.MemUsage}}' coworking-ci
