@@ -63,7 +63,7 @@ describe('member journeys', () => {
 
   it('invalidates the selected time when the workday changes and ignores old availability', async () => {
     const pending: ((value: Response) => void)[] = [];
-    vi.stubGlobal('fetch', vi.fn((path: string) => path.startsWith('/api/availability/week') ? Promise.resolve(response({ days: [] })) : new Promise<Response>(resolve => pending.push(resolve))));
+    vi.stubGlobal('fetch', vi.fn((path: string) => path.startsWith('/api/availability/calendar') ? Promise.resolve(response({ events: [] })) : path.startsWith('/api/availability/week') ? Promise.resolve(response({ days: [] })) : new Promise<Response>(resolve => pending.push(resolve))));
     render(<BookingDialog resource={resource} demo onClose={() => {}} onHistory={() => {}} />);
     const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Addis_Ababa' });
     fireEvent.change(screen.getByLabelText('Your workday'), { target: { value: tomorrow } });

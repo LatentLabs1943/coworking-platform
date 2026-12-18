@@ -1,6 +1,6 @@
 export type Role = 'member' | 'space_manager' | 'admin';
 export interface User { pid: string; name: string; email: string; role: Role }
-export interface Bootstrap { csrf_token: string; user: User | null; demo_catalog: boolean; recovery_enabled: boolean }
+export interface Bootstrap { realtime?: { key: string; host: string; port: number; scheme: 'http' | 'https' } | null; csrf_token: string; user: User | null; demo_catalog: boolean; recovery_enabled: boolean }
 export type ResourceType = 'desk' | 'meeting_room';
 export interface Facility { pid: string; name: string; description?: string | null }
 export interface Resource {
@@ -21,10 +21,12 @@ export interface Availability { date: string; timezone: string; currency: string
 export interface Quote { currency: string; minutes: number; hourly_rate: string; total_amount: string }
 export interface Interval { type: ResourceType; resource_pid: string; start_datetime: string; end_datetime: string }
 export interface Booking {
+  feedback_pid?: string | null;
+  payment_status?: 'paid' | 'unpaid' | 'review' | 'refunded' | 'refund_review' | null;
   pid: string; booking_reference: string; resource: Resource; start_datetime: string; end_datetime: string;
   rate_basis?: 'hourly' | 'day' | 'month'; total_amount: string; currency: string; status: string; notes: string | null; can_cancel: boolean; cancelled_at: string | null;
 }
-export type View = 'landing' | 'explore' | 'bookings' | 'manage' | 'admin';
+export type View = 'landing' | 'explore' | 'bookings' | 'manage' | 'admin' | 'billing' | 'guide';
 export type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
 export type Taxonomy = 'amenities' | 'equipment';
 export type Manager = Pick<User, 'pid' | 'name' | 'role'>;
