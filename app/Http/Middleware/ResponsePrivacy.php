@@ -9,7 +9,10 @@ class ResponsePrivacy
     public function handle(Request $request,Closure $next)
     {
         $response=$next($request);
-        $response->headers->set('Referrer-Policy','no-referrer');
+        // Sanctum needs Origin or Referer to recognize first-party sessions.
+        // Browser GETs omit Origin; retain only the site origin, never a reset
+        // token, path or query string, and never send it on HTTPS downgrades.
+        $response->headers->set('Referrer-Policy','strict-origin');
         $response->headers->set('X-Content-Type-Options','nosniff');
         $response->headers->set('X-Frame-Options','DENY');
         $response->headers->set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
