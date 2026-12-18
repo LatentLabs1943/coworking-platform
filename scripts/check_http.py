@@ -4,12 +4,26 @@ base=sys.argv[1].rstrip('/')
 jar=http.cookiejar.CookieJar(); client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 origin=urllib.parse.urlsplit(base).netloc
 csrf=''
-def request(path,method='GET',data=None):
+document_policy='no-referrer'
+def request(path,method='GET',data=None,foreign=False):
+    global document_policy
+    headers={'Accept':'application/json','Content-Type':'application/json',
+             'X-CSRF-TOKEN':csrf,'User-Agent':'CoworkingCIVerification/1.0'}
+    if method not in ['GET','HEAD']:
+        headers['Origin']=base
+    # Same-origin browser GETs omit Origin. Follow the document policy instead
+    # of always injecting the Referer that Sanctum needs to open the session.
+    if document_policy=='strict-origin':
+        headers['Referer']=base+'/'
+    elif document_policy!='no-referrer':
+        raise AssertionError('Unexpected document referrer policy')
+    if foreign:headers['Referer']='https://untrusted.example/'
     req=urllib.request.Request(base+path,method=method,data=json.dumps(data).encode() if data is not None else None,
-        headers={'Accept':'application/json','Content-Type':'application/json','Origin':base,'Referer':base+'/',
-                 'X-CSRF-TOKEN':csrf,'User-Agent':'CoworkingCIVerification/1.0'})
+        headers=headers)
     try:
-        with client.open(req,timeout=10) as response:return response.status,response.read().decode()
+        with client.open(req,timeout=10) as response:
+            if path=='/':document_policy=response.headers.get('Referrer-Policy','')
+            return response.status,response.read().decode()
     except urllib.error.HTTPError as error:return error.code,error.read().decode()
 for _ in range(40):
     try:
@@ -34,6 +48,10 @@ assert status==201,(status,body)
 assert json.loads(body)['user']['role']=='member'
 status,body=request('/bootstrap');csrf=json.loads(body)['csrf_token'];assert json.loads(body)['user']['role']=='member'
 assert request('/api/user')[0]==200
+for path in ['/api/bookings','/api/feedback','/api/ai','/api/billing']:
+    assert request(path)[0]==200,('Authenticated browser GET failed',path)
+assert request('/api/user',foreign=True)[0]==401
+assert request('/api/admin/users')[0]==403
 # Socket authorization is session- and CSRF-protected even when sockets are disabled.
 socket_request={'socket_id':'1.2','channel_name':'private-reservations.synthetic'}
 old=csrf;csrf='';assert request('/api/realtime/auth','POST',socket_request)[0]==419;csrf=old
