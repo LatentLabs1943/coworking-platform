@@ -118,3 +118,5 @@ The upgrade migration is additive and gives existing space owners the space_mana
 This release implements discovery, transactional reservations, studio management and the operations features in [the supplied discussion](https://chatgpt.com/share/6b0fe084-c438-83ea-a881-c4812755e7b9) and the owner's follow-up requests. The live catalog remains a clearly labeled portfolio demonstration. Live email requires a verified sender and privately configured API key. Memberships, recurring bookings, rescheduling, online payments and multiple timezones are separate product extensions.
 
 Private completed-visit feedback and optional, quote-checked AI sentiment: see [feedback and calendar behavior](docs/calendar-feedback.md).
+
+Read [the operational review and recovery runbook](docs/operational-review.md) before relying on this demo for business use. `/ready` checks database access; the public operations workflow is manual, not a scheduled uptime service.
