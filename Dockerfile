@@ -22,6 +22,7 @@ RUN composer install --no-dev --prefer-dist --no-interaction --optimize-autoload
     && sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \
     && printf '<Directory /var/www/html/public>\nAllowOverride All\nRequire all granted\n</Directory>\n' > /etc/apache2/conf-available/coworking.conf \
     && a2enconf coworking \
+    && sed -ri 's!^([[:space:]]*)CustomLog .*!\1CustomLog /dev/null common!' /etc/apache2/sites-available/000-default.conf \
     && printf 'Listen 127.0.0.1:8081\n' > /etc/apache2/ports.conf \
     && sed -ri 's!<VirtualHost \*:80>!<VirtualHost *:8081>!g' /etc/apache2/sites-available/*.conf \
     && printf '<IfModule mpm_prefork_module>\nStartServers 2\nMinSpareServers 1\nMaxSpareServers 2\nMaxRequestWorkers 6\nMaxConnectionsPerChild 500\n</IfModule>\n' > /etc/apache2/conf-enabled/worker-budget.conf \

@@ -38,3 +38,6 @@ Thumbs.db
 /.coworking-realtime.xml
 /.coworking-payments.xml
 /.coworking-polar.xml
+
+/.coworking-ai.xml
+/scripts/__pycache__/

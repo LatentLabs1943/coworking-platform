@@ -33,11 +33,13 @@ DemoSeeder refuses to run outside local/testing. Re-running it retains existing 
 
 ## What works
 
+- A consent-based [space guide and reviewed listing drafts](docs/ai-guide.md) at `/guide`. The guide returns original published source cards selected by AI; operators review/edit/copy drafts without automatic publishing. Reference cards work without an AI key. Live inference requires a dedicated billing-disabled Gemini Free project and explicit activation; secrets never enter the frontend.
+
 - Search by space/neighborhood, desk/room and capacity; inspect opening hours and facilities.
 - Cookie session registration/sign-in/sign-out, throttled login, CSRF protection and password reset screens. No browser bearer tokens are stored. Live delivery requires verified HTTPS email configuration; local mail is logged while delivery is disabled.
 - Availability by date, accessible start-time buttons, duration selection, server quotes, confirmation, private reservation history and cancellation.
 - Assigned managers edit space details and split opening windows, add/edit desks and rooms, set rates/capacity/equipment and take resources out of service. They can inspect and cancel future reservations in their own spaces.
-- Weekly availability summarizes the next seven days. Assigned managers schedule private maintenance windows; existing reservation conflicts are rejected rather than cancelled.
+- Free MIT FullCalendar7.2 provides month/week/day resource availability on the reservations page and booking dialog. Available, booked, maintenance and elapsed intervals are distinct; green half-hour starts open an authoritative full-duration quote. Calendar code loads only when needed. Assigned managers schedule private maintenance windows; existing reservation conflicts are rejected rather than cancelled.
 - Optional desk day/month passes use configured fixed ETB rates and reserve the complete period. The monthly period runs from the chosen date to the day before the corresponding date next month, clamped at month end; access remains limited to opening windows. Passes do not renew automatically.
 - Administrators create accounts and change roles after confirming their current password. Self-demotion is blocked, and assigned spaces must be reassigned before a manager becomes a member.
 - Opt-in Brevo HTTPS email supports password recovery and labeled booking confirmation/cancellation messages. A transactional outbox retains failed deliveries for explicit retries without undoing bookings. See [email setup](docs/email.md).
@@ -114,3 +116,7 @@ The upgrade migration is additive and gives existing space owners the space_mana
 ## Scope
 
 This release implements discovery, transactional reservations, studio management and the operations features in [the supplied discussion](https://chatgpt.com/share/6b0fe084-c438-83ea-a881-c4812755e7b9) and the owner's follow-up requests. The live catalog remains a clearly labeled portfolio demonstration. Live email requires a verified sender and privately configured API key. Memberships, recurring bookings, rescheduling, online payments and multiple timezones are separate product extensions.
+
+Private completed-visit feedback and optional, quote-checked AI sentiment: see [feedback and calendar behavior](docs/calendar-feedback.md).
+
+Read [the operational review and recovery runbook](docs/operational-review.md) before relying on this demo for business use. `/ready` checks database access; the public operations workflow is manual, not a scheduled uptime service.
