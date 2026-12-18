@@ -13,7 +13,7 @@ export function InvoicePanel({ order, localEnabled, onUpdated }: { order: Paymen
   const state = order.status === 'paid' ? (global ? 'Paid · sandbox invoice verified' : 'Paid · receipt verified') : order.status === 'unpaid' ? 'Unpaid' : order.status.replaceAll('_',' ');
   const url = order.checkout_url;
   const canCheckout = global && order.status === 'unpaid' && order.checkout_state === 'open' && url?.startsWith('https://sandbox.polar.sh/checkout/') && order.checkout_expires_at && new Date(order.checkout_expires_at).getTime() > Date.now();
-  return <div className="rounded-xl border border-line bg-[#faf9ff] p-4">
+  return <div className="rounded-xl border border-line bg-page p-4">
     {(order.demo || global) && <p className="mb-3 font-semibold">Portfolio demonstration — do not transfer real money.{global && ' Polar sandbox accepts test card details only.'}</p>}
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2"><dt>Amount</dt><dd className="font-semibold">{order.amount} {order.currency}</dd>
       {!global && <><dt>Receiving number</dt><dd className="break-all font-mono">{order.receiver_number}</dd><dt>Account name</dt><dd className="break-words">{order.receiver_name}</dd></>}
