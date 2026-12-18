@@ -15,8 +15,61 @@
   --color-lime: #d9e674;
   --color-line: #dedce6;
   --color-page: #fbfbfd;
+  --color-surface: #ffffff;
+  --color-brand: #7560b7;
+  --color-brand-ink: #242033;
+  --color-on-lime: #242033;
+  --color-action: #242033;
+  --color-on-action: #ffffff;
+  --color-soft-green: #eef3df;
+  --color-error: #a22b43;
   --animate-arrive: arrive .45s ease both;
   @keyframes arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+}
+
+:root {
+  color-scheme: light;
+  --calendar-available-bg: #e7f1d5;
+  --calendar-available-text: #33471b;
+  --calendar-reserved-bg: #e6def7;
+  --calendar-reserved-text: #4d347d;
+  --calendar-maintenance-bg: #fff0d1;
+  --calendar-maintenance-text: #785012;
+  --calendar-muted-bg: #f0eff3;
+  --calendar-muted-text: #706b7c;
+}
+:root[data-color-scheme="dark"] {
+  color-scheme: dark;
+  --color-ink: #eeebf5;
+  --color-muted: #b5afc4;
+  --color-purple: #c3aff7;
+  --color-lilac: #2a233b;
+  --color-line: #40374f;
+  --color-page: #15121d;
+  --color-surface: #201b2a;
+  --color-action: #d6c8f5;
+  --color-on-action: #251a3a;
+  --color-soft-green: #263029;
+  --color-error: #ff9fb0;
+  --calendar-available-bg: #2a3b28;
+  --calendar-available-text: #d7ecb2;
+  --calendar-reserved-bg: #3b2b55;
+  --calendar-reserved-text: #e2d0ff;
+  --calendar-maintenance-bg: #44351d;
+  --calendar-maintenance-text: #f8d898;
+  --calendar-muted-bg: #2b2634;
+  --calendar-muted-text: #b5afc4;
+}
+
+/* Use FullCalendar's palette API so grids, time labels and popovers match too. */
+.co-calendar {
+  --fc-monarch-background: var(--color-surface);
+  --fc-monarch-foreground: var(--color-ink);
+  --fc-monarch-muted-foreground: var(--color-muted);
+  --fc-monarch-border: var(--color-line);
+  --fc-monarch-strong-border: var(--color-muted);
+  --fc-monarch-popover: var(--color-surface);
+  --fc-monarch-popover-foreground: var(--color-ink);
 }
 
 @layer base {
@@ -29,22 +82,24 @@
   h2 { @apply mb-3 text-[30px] leading-tight font-medium tracking-[-.035em]; }
   h3 { @apply mb-4 text-xl leading-tight tracking-[-.02em]; }
   label { @apply flex min-w-0 flex-col gap-[7px] text-sm font-semibold; }
-  input, select, textarea { @apply w-full min-w-0 rounded-md border border-line bg-white px-3 py-[11px] text-base font-normal; }
+  input, select, textarea { @apply w-full min-w-0 rounded-md border border-line bg-surface px-3 py-[11px] text-base font-normal; }
+  input::placeholder, textarea::placeholder { @apply text-muted; }
   textarea { @apply min-h-[90px] resize-y; }
   select { @apply appearance-none pr-[30px] bg-no-repeat; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m4 5 3 3 3-3' fill='none' stroke='%23242033'/%3E%3C/svg%3E"); background-position: right 9px center; }
+  :root[data-color-scheme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m4 5 3 3 3-3' fill='none' stroke='%23eeebf5'/%3E%3C/svg%3E"); }
 }
 
 @layer components {
-  .button { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink bg-white px-[19px] py-3 text-sm font-bold no-underline motion-safe:transition motion-safe:hover:-translate-y-px disabled:transform-none; }
-  .button-dark { @apply bg-ink text-white; }
-  .button-lime { @apply bg-lime; }
+  .button { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink bg-surface px-[19px] py-3 text-sm font-bold no-underline motion-safe:transition motion-safe:hover:-translate-y-px disabled:transform-none; }
+  .button-dark { @apply border-action bg-action text-on-action; }
+  .button-lime { @apply bg-lime text-on-lime; }
   .text-button { @apply border-0 bg-transparent p-2.5 text-sm underline underline-offset-4; }
-  .icon-button { @apply h-9 w-9 shrink-0 rounded-full border border-line bg-white; }
+  .icon-button { @apply h-9 w-9 shrink-0 rounded-full border border-line bg-surface; }
   .eyebrow { @apply mb-3.5 text-xs font-bold tracking-[.13em]; }
   .helper { @apply text-sm leading-relaxed text-muted; }
   .muted { @apply text-sm text-muted; }
-  .form-error { @apply mt-3 text-sm leading-relaxed text-[#a22b43] empty:hidden; }
-  .panel { @apply mb-5 rounded-xl border border-line bg-white p-[19px] sm:p-6; }
+  .form-error { @apply mt-3 text-sm leading-relaxed text-error empty:hidden; }
+  .panel { @apply mb-5 rounded-xl border border-line bg-surface p-[19px] sm:p-6; }
   .row { @apply flex flex-wrap gap-3.5 sm:flex-nowrap; }
   .row > * { @apply min-w-0 flex-1 basis-full sm:basis-0; }
   .form-stack { @apply flex flex-col gap-[17px]; }
