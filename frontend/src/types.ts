@@ -21,6 +21,7 @@ export interface Availability { date: string; timezone: string; currency: string
 export interface Quote { currency: string; minutes: number; hourly_rate: string; total_amount: string }
 export interface Interval { type: ResourceType; resource_pid: string; start_datetime: string; end_datetime: string }
 export interface Booking {
+  feedback_pid?: string | null;
   payment_status?: 'paid' | 'unpaid' | 'review' | 'refunded' | 'refund_review' | null;
   pid: string; booking_reference: string; resource: Resource; start_datetime: string; end_datetime: string;
   rate_basis?: 'hourly' | 'day' | 'month'; total_amount: string; currency: string; status: string; notes: string | null; can_cancel: boolean; cancelled_at: string | null;

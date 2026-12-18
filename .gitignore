@@ -40,3 +40,4 @@ Thumbs.db
 /.coworking-polar.xml
 
 /.coworking-ai.xml
+/scripts/__pycache__/

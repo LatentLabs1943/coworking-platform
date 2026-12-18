@@ -7,7 +7,7 @@ class BookingController extends Controller
 {
     public function index(Request $request)
     {
-        $query=Booking::with(['bookable.space', 'paymentOrder']);
+        $query=Booking::with(['bookable.space', 'paymentOrder', 'feedback']);
         if($request->filled('space_pid')) {
             $space=Space::where('pid',$request->string('space_pid'))->firstOrFail();
             Access::manage($request->user(),$space);
@@ -59,6 +59,12 @@ class BookingController extends Controller
         $horizon=\Carbon\CarbonImmutable::now(AvailabilityService::ZONE)->startOfDay()->addDays(90);
         for($i=1;$i<7 && $start->addDays($i)->lte($horizon);$i++) $days[]=$service->day($asset,$start->addDays($i)->format('Y-m-d'));
         return response()->json(['timezone'=>AvailabilityService::ZONE,'days'=>$days]);
+    }
+    public function calendar(Request $request,AvailabilityService $service,\App\Services\CalendarAvailability $calendar)
+    {
+        $data=$request->validate(['type'=>'required|in:desk,meeting_room','resource_pid'=>'required|string|max:64','start'=>'required|date_format:Y-m-d','end'=>'required|date_format:Y-m-d']);
+        $asset=$service->asset($data['type'],$data['resource_pid']);Access::view($request->user(),$asset->space);
+        return response()->json($calendar->range($asset,$data['start'],$data['end']))->header('Cache-Control','no-store, private');
     }
     public function passQuote(Request $request, AvailabilityService $service)
     {
