@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\ResponsePrivacy::class);
         $middleware->api(prepend: [
             \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
         ]);
@@ -23,5 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(function (\Throwable $error) {
+            if (!app()->environment('production')) return;
+            // SQL bindings, submitted feedback and reset URLs must never enter production logs.
+            \Illuminate\Support\Facades\Log::error('Application exception.', ['exception_type'=>get_class($error)]);
+            return false;
+        });
         $exceptions->shouldRenderJsonWhen(fn ($request, $exception) => $request->is('api/*') || $request->expectsJson());
     })->create();
