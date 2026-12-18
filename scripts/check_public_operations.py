@@ -19,4 +19,6 @@ for path in ['/api/bookings','/api/feedback','/api/admin/users','/api/admin/book
 for path in ['/.env','/.git/config','/.coworking-hosting.xml','/.coworking-ai.xml','/apps/synthetic/events','/_responsive']:
     assert get(path)[0] in [403,404],path
 assert get('/api/spaces')[0]==200
+status,headers,_=get('/password-reset/synthetic-reset-log-marker?email=synthetic-log-marker@example.test')
+assert status==200 and headers.get('Referrer-Policy')=='no-referrer'
 print(json.dumps({'public_operations_passed':True,'database_ready':True,'private_routes_denied':6,'private_file_and_publish_paths_denied':6,'secure_httponly_session':url.scheme=='https','sensitive_responses_no_store':True,'mutations_or_provider_calls':0}))

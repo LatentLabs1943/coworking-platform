@@ -82,6 +82,7 @@ jobs:
           python3 scripts/check_public_operations.py http://127.0.0.1
           python3 -m pip install websockets==17.4
           REVERB_TEST_APP_ID=ci-reverb REVERB_TEST_SECRET=ci-reverb-signing-secret python3 scripts/check_reverb.py http://127.0.0.1 --ci
+          python3 -c "import subprocess; logs=subprocess.check_output(['docker','logs','coworking-ci'],stderr=subprocess.STDOUT); assert b'synthetic-reset-log-marker' not in logs and b'synthetic-log-marker@example.test' not in logs; print('PASS: synthetic reset URL absent from container logs.')"
           docker stats --no-stream --format '{{.MemUsage}}' coworking-ci
       - name: Collect container diagnostics
         if: failure()
