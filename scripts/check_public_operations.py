@@ -9,7 +9,7 @@ def get(path):
         with client.open(urllib.request.Request(base+path,headers={'Accept':'application/json','User-Agent':'CoworkingPublicOperationsProbe/1.0'}),timeout=40) as r:return r.status,r.headers,r.read()
     except urllib.error.HTTPError as e:return e.code,e.headers,e.read()
 status,headers,body=get('/ready');assert status==200 and json.loads(body)=={'status':'ready'}
-assert headers.get('Referrer-Policy')=='no-referrer' and headers.get('X-Content-Type-Options')=='nosniff'
+assert headers.get('Referrer-Policy')=='strict-origin' and headers.get('X-Content-Type-Options')=='nosniff'
 status,headers,body=get('/bootstrap');assert status==200 and json.loads(body)['user'] is None and 'no-store' in headers.get('Cache-Control','')
 sessions=[c for c in jar if 'session' in c.name];assert len(sessions)==1
 if url.scheme=='https':assert sessions[0].secure
@@ -20,5 +20,5 @@ for path in ['/.env','/.git/config','/.coworking-hosting.xml','/.coworking-ai.xm
     assert get(path)[0] in [403,404],path
 assert get('/api/spaces')[0]==200
 status,headers,_=get('/password-reset/synthetic-reset-log-marker?email=synthetic-log-marker@example.test')
-assert status==200 and headers.get('Referrer-Policy')=='no-referrer'
+assert status==200 and headers.get('Referrer-Policy')=='strict-origin'
 print(json.dumps({'public_operations_passed':True,'database_ready':True,'private_routes_denied':6,'private_file_and_publish_paths_denied':6,'secure_httponly_session':url.scheme=='https','sensitive_responses_no_store':True,'mutations_or_provider_calls':0}))

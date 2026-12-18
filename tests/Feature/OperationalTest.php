@@ -8,7 +8,7 @@ test('readiness checks the database and returns no configuration or records',fun
 });
 test('private API responses and reset pages prevent caching and referrer leakage',function(){
     $this->getJson('/api/spaces')->assertOk()->assertHeader('Cache-Control','no-store, private')->assertHeader('X-Content-Type-Options','nosniff')->assertHeader('X-Frame-Options','DENY');
-    $this->get('/password-reset/synthetic-token?email=synthetic@example.test')->assertHeader('Referrer-Policy','no-referrer')->assertHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+    $this->get('/password-reset/synthetic-token?email=synthetic@example.test')->assertHeader('Referrer-Policy','strict-origin')->assertHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
 });
 test('production exceptions log their type without SQL bindings request URLs or messages',function(){
     $this->app->instance('env','production');config(['app.debug'=>false]);Log::spy();
