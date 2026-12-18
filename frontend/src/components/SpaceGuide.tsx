@@ -8,7 +8,7 @@ interface Meta { enabled: boolean; remaining: number; model: string; sources: So
 interface Answer { sources: Source[]; remaining: number; generated_at: string }
 interface Draft { headline: string; body: string; review_required: boolean; sources: Source[]; remaining: number }
 function Sources({sources,onExplore}:{sources:Source[];onExplore:()=>void}) {
-  return <ul className="grid gap-3">{sources.map(s=><li className="rounded-xl border border-line bg-white p-4" key={s.id}><h3 className="mb-2 font-semibold">{s.title}</h3><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{s.text}</p>{s.space_pid && <button className="mt-3 text-sm font-semibold text-purple underline" onClick={onExplore}>Explore spaces &amp; check the calendar</button>}</li>)}</ul>;
+  return <ul className="grid gap-3">{sources.map(s=><li className="rounded-xl border border-line bg-surface p-4" key={s.id}><h3 className="mb-2 font-semibold">{s.title}</h3><p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{s.text}</p>{s.space_pid && <button className="mt-3 text-sm font-semibold text-purple underline" onClick={onExplore}>Explore spaces &amp; check the calendar</button>}</li>)}</ul>;
 }
 function ListingDraft({space,onRemaining,onExplore,canGenerate,refreshRemaining}:{space:{pid:string;name:string};onRemaining:(n:number)=>void;onExplore:()=>void;canGenerate:boolean;refreshRemaining:()=>Promise<void>}) {
   const task=useTask(),[tone,setTone]=useState('calm'),[consent,setConsent]=useState(false),[draft,setDraft]=useState<Draft|null>(null),[headline,setHeadline]=useState(''),[body,setBody]=useState(''),[reviewed,setReviewed]=useState(false),[notice,setNotice]=useState('');
