@@ -21,7 +21,7 @@ export function WeeklyAvailability({ resource, date, onChoose }: { resource: Res
     {busy && <p role="status" className="helper">Loading the week…</p>}<ErrorMessage message={error} />
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{days.map(day => {
       const open = day.slots.filter(slot => slot.available), maintenance = day.slots.filter(slot => slot.reason === 'maintenance').length;
-      return <button type="button" key={day.date} disabled={busy || !open.length} aria-label={'Choose ' + day.date} className={'rounded-lg border p-3 text-left ' + (date === day.date ? 'border-purple bg-white ring-1 ring-purple' : 'border-line bg-white')} onClick={() => onChoose(day.date, open[0].start)}><strong className="block text-sm">{dateLabel(day.date + 'T12:00')}</strong><span className="helper mt-1 block text-xs">{open.length ? `${open.length} available` : day.slots.length ? 'Fully unavailable' : 'Closed'}{maintenance > 0 && <><br />{maintenance} maintenance</>}</span></button>;
+      return <button type="button" key={day.date} disabled={busy || !open.length} aria-label={'Choose ' + day.date} className={'rounded-lg border p-3 text-left ' + (date === day.date ? 'border-purple bg-surface ring-1 ring-purple' : 'border-line bg-surface')} onClick={() => onChoose(day.date, open[0].start)}><strong className="block text-sm">{dateLabel(day.date + 'T12:00')}</strong><span className="helper mt-1 block text-xs">{open.length ? `${open.length} available` : day.slots.length ? 'Fully unavailable' : 'Closed'}{maintenance > 0 && <><br />{maintenance} maintenance</>}</span></button>;
     })}</div>
   </section>;
 }
