@@ -2,7 +2,7 @@
 
 This milestone adds Studio Plus software billing for space operators and a sandbox-only Global/USD reservation-checkout adapter. Existing desk/month passes are reservations; Studio Plus is a separate software plan. Its features are scoped reservation summaries and CSV export. It does not assign administrator/manager roles or block existing reservations/history/basic studio operations when access expires.
 
-Local reservation receipt verification is deployed and configured; no live receipt lookup or real transfer has been performed during this release. Subscription and Polar behavior in this branch is verified with isolated fixtures until the sandbox connection and deployment are checked. Never describe mock acceptance as a successful external payment.
+Local reservation receipt verification is deployed and configured; no live receipt lookup or real transfer has been performed during this release. Polar sandbox checkout, paid callback, subscription access and the owned customer portal are externally verified. Renewal, cancellation and refund lifecycles remain fixture-tested. Never describe mock acceptance as a successful external payment.
 
 ## Pricing and periods
 
@@ -36,6 +36,16 @@ Only the authenticated account can create/read its invoices or obtain its own po
 4. Under Settings → Webhooks, create a Raw-format endpoint for `https://latentlabs-coworking.onrender.com/api/billing/webhooks/polar`, API version2026-10, with a fresh Standard Webhooks secret. Subscribe to `order.paid`, `order.refunded`, `subscription.created`, `subscription.updated`, `subscription.active`, `subscription.canceled`, `subscription.uncanceled`, `subscription.cycled`, `subscription.revoked`, `subscription.past_due`, `subscription.paused`, `subscription.resumed`. Avoid generating test checkouts until the application is configured and the endpoint is enabled.
 5. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/configure-polar.ps1`. Enter token/secret only in hidden prompts and provide the sandbox organization/product UUIDs. The ignored `.coworking-polar.xml` uses Windows current-user encryption. Reply `Polar sandbox configured`; never paste a key, private receipt or webhook secret into chat.
 
+### Upload without exposing decrypted credentials
+
+The desktop connector cannot consume a Windows-encrypted file directly. Keep decrypted credentials out of tool output. For this existing deployment, `scripts/upload-polar-settings.ps1` sends the four saved values directly from the local process to Render's HTTPS API; it never prints them or saves a Render key.
+
+1. Create a temporary key in [Render Account Settings](https://dashboard.render.com/u/settings?add-api-key), named `coworking-polar-upload`, restricted to **Basliel Amsalu's Workspace** (`tea-csprf8i3esus73albt20`). Clear all permissions, then grant only **Services: Read** and **Environment variables and secret files: Write**. No deploy, database, environment-read or workspace-administration permission is needed. [Render documents these separate permissions](https://render.com/docs/api-keys).
+2. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/upload-polar-settings.ps1`. Enter the temporary Render key only in its hidden prompt. The helper rechecks the sandbox product, exact service/workspace/branch and Free plan before writing. It updates only the four Polar settings, one key at a time; it never replaces the environment, sets the reservation approval flag, enables billing or requests a deployment.
+3. After `settings_uploaded:true`, revoke that temporary Render key and reply `Polar settings uploaded`. Codex can then enable the saved settings through the existing connector, follow its single deployment and verify the actual sandbox flow. On a partial upload, activation stays disabled; fix the reported status and rerun the helper. Never paste keys or error response bodies into chat.
+
+This upload helper is deliberately fixed to service `srv-dc7v7krm8hqs73dnlpc0` in the confirmed workspace. It is not a generic deployment script for forks. It makes no payment, checkout, subscription, reservation or email request. Credential and API responses are suppressed; only sanitized completion/status output is emitted.
+
 Runtime settings are `COWORKING_POLAR_ENABLED`, `POLAR_SANDBOX_ACCESS_TOKEN`, `POLAR_SANDBOX_WEBHOOK_SECRET`, `POLAR_SANDBOX_ORGANIZATION_ID`, `POLAR_SANDBOX_SUBSCRIPTION_PRODUCT_ID`, and optionally `POLAR_SANDBOX_RESERVATION_PRODUCT_ID`. Merge these into the existing Render environment, preserving all other secrets. API keys must not enter frontend bundles or Git. A fresh encrypted database snapshot is required before additive migrations; earlier snapshots do not include new billing history.
 
 ## Reservation eligibility
@@ -43,3 +53,15 @@ Runtime settings are `COWORKING_POLAR_ENABLED`, `POLAR_SANDBOX_ACCESS_TOKEN`, `P
 Direct Polar reservation checkout remains disabled by `POLAR_RESERVATIONS_APPROVED=false` until eligibility is confirmed for coworking rentals. The owner requested this adapter; Polar has not specifically approved or rejected the project. Software subscriptions and sandbox success do not establish rental eligibility. Do not disguise reservation charges as software. The helper deliberately does not set the approval flag. The mocked one-time adapter is tested, but it must not be advertised as activated while this gate is unresolved.
 
 Sources: [Polar sandbox](https://polar.sh/docs/integrate/sandbox), [delivery verification](https://polar.sh/docs/integrate/webhooks/delivery), [API version2026-10 specification](https://polar.sh/docs/openapi/2026-10.openapi.json), [acceptable-use policy](https://polar.sh/legal/acceptable-use-policy). API documentation was checked December16,2026.
+
+## Hosted activation checks — December 16, 2026
+
+The owner uploaded the encrypted sandbox settings directly to Render. Polar software checkout is enabled on the existing Free service, runtime source `08d6c7f`, deployment `dep-dch7lkgu01pc7389lgl0`. Direct reservation eligibility stays disabled. Database, Local receipt settings, Brevo email and Reverb settings were preserved.
+
+Release checks matched the exact frontend assets, 900 ETB / 9 USD plan prices and Local reservation options. Before payment, one owned software invoice created a hosted Polar sandbox checkout while access stayed locked. A correctly signed unsupported test event returned 202 without writing billing records; invalid and stale signatures returned 403, and the wrong API version returned 400.
+
+The owner completed that checkout with test details. The first paid callback exposed a valid provider edge case: a new subscription can have `modified_at:null`. The handler now uses the validated authoritative `created_at` in that case, retaining the timestamp, ownership, price and paid-invoice checks. Regression tests cover settlement/replay and invalid or future fallback dates. Exact-source CI49788928444 passes 117 backend tests /581 assertions on SQLite/PostgreSQL,36 React tests, independent writers, audits and the combined running Docker/Reverb image.
+
+Redelivery of the existing paid event activated the same invoice without another checkout. Final read-only checks confirm one paid software invoice, one active subscription, matching invoice/plan period ends, unlocked reports and a valid two-row CSV response. The actual owned customer portal shows the paid9USD/month plan renewing January16,2027. Duplicate handling is covered by automated tests; an additional external duplicate replay was not performed.
+
+Renewal, cancellation and refund lifecycle checks remain fixture-tested. No real money moved, and no second checkout, reservation or application email was created during verification. Secrets remain in the encrypted local setup and Render; no decrypted credential output is needed. This fictional demo remains on Free infrastructure with sleep/restart limitations.

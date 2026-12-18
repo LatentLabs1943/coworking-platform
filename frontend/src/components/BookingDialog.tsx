@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { aborted, api, errorMessage } from '../api';
 import type { Availability, Booking, Quote, Resource } from '../types';
 import { dateLabel, eatDate, interval, money } from '../utils';
-import { AvailabilityCalendar } from './AvailabilityCalendar';
+import { AvailabilityCalendar } from './CalendarLoader';
 import { CalendarLinks } from './CalendarLinks';
 import { PassBooking } from './PassBooking';
 import { Dialog, ErrorMessage, useTask } from './common';
 
-export function BookingDialog({ resource, demo, onClose, onHistory }: { resource: Resource; demo: boolean; onClose: () => void; onHistory: () => void }) {
-  const [date, setDate] = useState(eatDate), [start, setStart] = useState(''), [duration, setDuration] = useState(60), [notes, setNotes] = useState('');
+export function BookingDialog({ resource, demo, initialStart = '', onClose, onHistory }: { resource: Resource; demo: boolean; initialStart?: string; onClose: () => void; onHistory: () => void }) {
+  const [date, setDate] = useState(() => initialStart.slice(0, 10) || eatDate()), [start, setStart] = useState(initialStart), [duration, setDuration] = useState(60), [notes, setNotes] = useState('');
   const [availability, setAvailability] = useState<Availability | null>(null), [slotsLoading, setSlotsLoading] = useState(true), [slotsError, setSlotsError] = useState('');
   const [quote, setQuote] = useState<{ key: string; data: Quote } | null>(null), [quoteError, setQuoteError] = useState(''), [quoteLoading, setQuoteLoading] = useState(false);
   const [booked, setBooked] = useState<Booking | null>(null), task = useTask();

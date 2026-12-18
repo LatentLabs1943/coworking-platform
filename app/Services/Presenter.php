@@ -22,7 +22,7 @@ class Presenter
     }
     public static function booking(Booking $b): array
     {
-        return ['pid'=>$b->pid,'booking_reference'=>$b->booking_reference,'resource'=>self::asset($b->bookable),
+        return ['feedback_pid'=>$b->feedback?->pid,'pid'=>$b->pid,'booking_reference'=>$b->booking_reference,'resource'=>self::asset($b->bookable),
             'start_datetime'=>$b->start_datetime->setTimezone(AvailabilityService::ZONE)->format('Y-m-d\TH:i'),
             'end_datetime'=>$b->end_datetime->setTimezone(AvailabilityService::ZONE)->format('Y-m-d\TH:i'),
             'total_amount'=>$b->total_amount,'rate_basis'=>$b->rate_basis,'currency'=>'ETB','status'=>$b->status->value,'notes'=>$b->notes,
