@@ -1,6 +1,7 @@
 <?php
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
+Route::get('/ready',\App\Http\Controllers\ReadinessController::class);
 
 // The frontend is a static React build; session-specific data is never embedded in it.
 $frontend = fn () => response()->file(public_path('spa/index.html'), ['Cache-Control' => 'no-cache']);
