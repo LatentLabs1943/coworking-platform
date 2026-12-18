@@ -16,3 +16,6 @@ bootstrap/cache/*.php
 .coworking-hosting.xml
 
 .coworking-email.xml
+.coworking-realtime.xml
+.coworking-*.xml
+**/__pycache__

@@ -10,11 +10,11 @@ const response = (body: unknown) => new Response(JSON.stringify(body), { headers
 
 it('calendar selection uses the full server quote and blocks reserved starts', async () => {
   const day = eatDate(), slots = [{ start: day + 'T09:00', end: day + 'T09:30', available: true }, { start: day + 'T09:30', end: day + 'T10:00', available: false, reason: 'reserved' }];
-  const fetcher = vi.fn(async (path: string) => response(path.startsWith('/api/availability/week') ? { days: [{ date: day, slots }] } : path.startsWith('/api/availability') ? { slots } : { minutes: 60, total_amount: '120.00' }));
+  const fetcher = vi.fn(async (path: string) => response(path.startsWith('/api/availability/calendar') ? {events:[]} : path.startsWith('/api/availability/week') ? { days: [{ date: day, slots }] } : path.startsWith('/api/availability') ? { slots } : { minutes: 60, total_amount: '120.00' }));
   vi.stubGlobal('fetch', fetcher); const user = userEvent.setup();
   render(<BookingDialog resource={resource} demo onClose={() => {}} onHistory={() => {}} />);
-  expect(await screen.findByRole('button', { name: day + ' 09:30 reserved' })).toBeDisabled();
-  await user.click(screen.getByRole('button', { name: day + ' 09:00 available' }));
+  expect(await screen.findByRole('button', { name: '09:30 reserved' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: '09:00 available' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm reservation' })).toBeEnabled());
   const call = fetcher.mock.calls.find(([path]) => path === '/api/quote'); expect(call).toBeDefined();
   expect(screen.getByLabelText('Start time')).toHaveValue(day + 'T09:00');

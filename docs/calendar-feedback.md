@@ -1,0 +1,31 @@
+# Reservation calendars and opt-in feedback
+
+## Calendar
+
+`/reservations` includes a resource picker and FullCalendar7.2.0 React calendar. The standard Month, Week and Day views and Monarch theme are MIT-licensed; no Scheduler/premium plugin, account or external calendar service is used. Temporal's pinned free polyfill provides named-zone dates. The calendar is a separate lazy-loaded bundle; it does not burden the landing page's initial load. It retains the app's violet/lime design.
+
+Month displays contiguous available/booked/maintenance/elapsed intervals and opens the selected day. Week and Day expose clickable half-hour available starts. Booked/maintenance events explain their state instead of opening a booking. The selected start is carried into the existing booking dialog, including through sign-in. Date, duration, quote, pass, cancellation, receipt and external calendar-copy workflows remain available. Full-duration server pricing and transactional conflict checks remain authoritative; a calendar click does not create a reservation.
+
+All wall times use Africa/Addis_Ababa (EAT, UTC+3), including on devices in other timezones. Week horizontal overflow is contained inside the calendar on narrow screens; day view provides a single-column alternative. Period navigation, Today, refresh, labelled view controls and keyboard-interactive events are available. Existing Reverb/focus refresh invalidates the feed and quote.
+
+`GET /api/availability/calendar` accepts resource type/PID and a half-open date range of at most42days. It supports current-month padding and the existing90day booking horizon. Two bounded overlap queries fetch reservations and maintenance for the entire range, avoiding queries per half-hour. It emits only start/end/state within configured opening windows: no member, booking ID/reference, payment or maintenance-note data. Past and otherwise unavailable intervals cannot be selected. Breaks/closed days are blank; a pass can occupy a closed break, but a blank break never grants access. Pending/confirmed reservations block, cancelled reservations release; inactive spaces retain existing visibility rules. The feed is a no-store snapshot rather than a guarantee against races.
+
+## Feedback
+
+A member may leave one private rating1–5 and20–1600character comment per owned confirmed reservation after it ends. Cancelled, pending, future or other members' reservations are rejected. Feedback is visible only to its author, administrators and the space's currently assigned manager. No member name/email or booking notes are included in the feedback response. Operators see paginated feedback, rating averages and counts of analyzed sentiment labels; unanalysed comments are not silently assigned a label.
+
+AI permission defaults OFF. Saving feedback never invokes a provider. The form describes comment-only transmission to Google Gemini Free, possible provider use of Free-tier input, and removal via deletion. Only after permission has been saved can the author or an authorized operator deliberately select Analyze tone. The dedicated existing Coworking key is used; no new account or key is required. Guide, drafting and sentiment share the same12global/day,4/account/day,2global/minute durable budget; failures count and there is no retry/paid/model fallback.
+
+Sentiment sends only the comment, not rating, names, account/booking/space identifiers, notes or payments. It requests positive/neutral/mixed/negative plus1–3 exact contiguous supporting quotes. Unsupported labels, invented/repeated/empty/oversized quotes, extra fields and incomplete provider responses fail closed. A validated label, quotes, model and analysis timestamp are stored beside the original feedback. Existing analysis is returned without another model request. After an external call, a lock and fresh authorization/consent/existence check discard results if the feedback or access changed. Deleting one's feedback removes its local comment and analysis; it cannot retroactively remove material already processed by Google. Operators cannot delete another member's comment.
+
+Exact quotes prove textual provenance, not the correctness of a label. This is a fallible suggestion about submitted text, never a judgement about the person; it cannot affect reservations, access, payments, moderation or pricing. Feedback is not public testimonials. No automatic replies, emails, publications or actions are generated.
+
+## Verification and release
+
+Local automated checks:153backend tests/732assertions and44React tests, TypeScript/Vite build. New backend checks cover bounded calendar ranges, anonymization, occupied/available/break/maintenance states, cancellation, completed ownership, role scoping, consent, no-call saving, exact evidence, cached analysis, stale deletion/role, provider failure and protected bookings. UI checks cover opt-out saving, deliberate analysis and confirmed deletion.
+
+Isolated SQLite browser: real FullCalendar Month/Week/Day, January navigation, color distinction, booked interval and09:00 selection leading to a120ETB full-duration quote passed. Feedback opt-in/save/analyze showed exact mock evidence and quota4→3. At390px, viewport390/document375/body375/dialog347px; contained week scrolling and no page overflow. Session signed out, viewport reset, no app console errors/warnings. A stale automation continuation stalled once; state was recovered before further actions. Browser uses a fake provider; no extra external sentiment request or production feedback/booking/email/payment is claimed by this verification. Earlier guide/draft requests establish only their own live integration, not sentiment quality.
+
+Deploy only after exact-source CI succeeds. Before the additive `booking_feedback` migration, take an encrypted PostgreSQL snapshot and verify existing users/reservations/resources/billing/AI quota records remain unchanged. Preserve all existing settings and the active paid sandbox subscription. Final operational review remains a separate milestone.
+
+References: [FullCalendar React and MIT license](https://fullcalendar.io/docs/react), [date/time zones](https://fullcalendar.io/docs/timeZone), [views](https://fullcalendar.io/docs), [AI setup/limits](ai-guide.md).

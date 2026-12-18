@@ -30,3 +30,28 @@ with tempfile.TemporaryDirectory(prefix='coworking-race-') as directory:
         results.append(json.loads(out)['status'])
     assert sorted(results)==[201,409],results
     print('PASS: simultaneous maintenance and reservation produced one winner and one conflict.')
+
+    command('scripts/race-payment.php', 'setup')
+    go = str(time.time()+2)
+    children = [subprocess.Popen(['php', 'scripts/race-payment.php', email, go], cwd=root, env=env,
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for email in ['member@example.test', 'race@example.test']]
+    results = []
+    for child in children:
+        out, err = child.communicate(timeout=30)
+        if child.returncode: raise RuntimeError(err or out)
+        results.append(json.loads(out)['status'])
+    assert sorted(results) == [200, 409], results
+    assert command('scripts/race-payment.php', 'count').strip() == '1'
+    print('PASS: concurrent receipt reuse across two owners/resources paid exactly one order.')
+
+    go=str(time.time()+2)
+    children=[subprocess.Popen(['php','scripts/race-ai-budget.php',email,go],cwd=root,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+              for email in ['member@example.test','race@example.test']]
+    results=[]
+    for child in children:
+        out,err=child.communicate(timeout=30)
+        if child.returncode: raise RuntimeError(err or out)
+        results.append(json.loads(out)['status'])
+    assert sorted(results)==[200,429],results
+    assert command('scripts/race-ai-budget.php','count').strip()=='1'
+    print('PASS: independent AI budget writers reserved exactly one shared allowance; no provider called.')

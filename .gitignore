@@ -35,3 +35,9 @@ Thumbs.db
 /public/spa
 
 /.coworking-email.xml
+/.coworking-realtime.xml
+/.coworking-payments.xml
+/.coworking-polar.xml
+
+/.coworking-ai.xml
+/scripts/__pycache__/
