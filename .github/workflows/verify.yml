@@ -83,6 +83,7 @@ jobs:
           python3 scripts/check_public_operations.py http://127.0.0.1
           python3 -m pip install websockets==17.4
           REVERB_TEST_APP_ID=ci-reverb REVERB_TEST_SECRET=ci-reverb-signing-secret python3 scripts/check_reverb.py http://127.0.0.1 --ci
+          docker exec coworking-ci python3 -c 'from pathlib import Path; matches=[p for p in Path("/proc").iterdir() if p.name.isdigit() and b"/var/www/html/artisan\0reverb:start\0" in (p/"cmdline").read_bytes()]; assert len(matches)==1, "expected one Reverb process"; p=matches[0]; assert b"HOME=/var/www" in (p/"environ").read_bytes().split(b"\0"), "Reverb inherited root HOME"; assert any(line.startswith("Uid:\t33\t") for line in (p/"status").read_text().splitlines()), "Reverb must run as www-data"; print("PASS: Reverb runs as www-data with its own HOME.")'
           python3 -c "import subprocess; logs=subprocess.check_output(['docker','logs','coworking-ci'],stderr=subprocess.STDOUT); assert b'synthetic-reset-log-marker' not in logs and b'synthetic-log-marker@example.test' not in logs; print('PASS: synthetic reset URL absent from container logs.')"
           docker stats --no-stream --format '{{.MemUsage}}' coworking-ci
       - name: Collect container diagnostics
