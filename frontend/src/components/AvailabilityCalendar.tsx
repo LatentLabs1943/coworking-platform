@@ -11,6 +11,7 @@ import '@fullcalendar/react/themes/monarch/palettes/purple.css';
 import { api, aborted, errorMessage } from '../api';
 import type { Resource } from '../types';
 import { eatDate } from '../utils';
+import { AvailabilityList } from './AvailabilityList';
 import { ErrorMessage } from './common';
 
 export type CalendarState = 'available' | 'reserved' | 'maintenance' | 'elapsed' | 'unavailable';
@@ -43,6 +44,7 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
   const calendar = useRef<CalendarRef>(null);
   const previousDate = useRef(date);
   const [view, setView] = useState('timeGridWeek'), [title, setTitle] = useState('Your work calendar');
+  const [listDate, setListDate] = useState(date);
   const [range, setRange] = useState({ start: '', end: '' }), [intervals, setIntervals] = useState<CalendarInterval[]>([]);
   const [busy, setBusy] = useState(true), [error, setError] = useState(''), [refresh, setRefresh] = useState(0), [notice, setNotice] = useState('');
   const today = eatDate();
@@ -51,7 +53,12 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
     setTitle(info.view.title); setView(info.view.type);
     const start = info.startStr.slice(0, 10), end = info.endStr.slice(0, 10);
     setRange(old => old.start === start && old.end === end ? old : { start, end });
-  }, []);
+    const month = shift(start, 7).slice(0, 7);
+    setListDate(current => {
+      if (info.view.type === 'dayGridMonth') return current.slice(0, 7) === month ? current : month + '-01';
+      return current >= start && current < end ? current : start < today ? today : start;
+    });
+  }, [today]);
   useEffect(() => {
     if (!range.start) return;
     const controller = new AbortController(); setBusy(true); setIntervals([]); setError(''); setNotice('');
@@ -63,12 +70,13 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
   }, [resource.pid, resource.type, range, refresh, revision]);
   useEffect(() => {
     if (date && date !== previousDate.current) calendar.current?.getApi().gotoDate(date);
+    if (date && date !== previousDate.current) setListDate(date);
     previousDate.current = date;
   }, [date]);
   function pick(info: EventClickInfo) {
     if (busy || disabled) return;
     const start = info.event.startStr.slice(0, 16), state = info.event.extendedProps.state as CalendarState;
-    if (view === 'dayGridMonth') { calendar.current?.getApi().changeView('timeGridDay', start.slice(0, 10)); return; }
+    if (view === 'dayGridMonth') { setListDate(start.slice(0, 10)); calendar.current?.getApi().changeView('timeGridDay', start.slice(0, 10)); return; }
     if (state !== 'available') { setNotice(`${labels[state]} · ${start.slice(11)}–${info.event.endStr.slice(11, 16)} EAT. Choose a green time instead.`); return; }
     setNotice(`Selected ${start.slice(0, 10)} at ${start.slice(11)} EAT. Check your full duration below.`);
     onChoose(start.slice(0, 10), start);
@@ -90,10 +98,13 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
         dayHeaderFormat={{ weekday: 'short', day: 'numeric' }}
         validRange={validRange} datesSet={datesSet} nowIndicator={true} editable={false} dayMaxEvents={3}
         events={calendarEvents(intervals, view === 'dayGridMonth', selected)} eventClick={pick} eventInteractive={true}
-        dateClick={info => { if (view === 'dayGridMonth' && !busy && !disabled) calendar.current?.getApi().changeView('timeGridDay', info.dateStr.slice(0, 10)); }}
+        dateClick={info => { if (view === 'dayGridMonth' && !busy && !disabled) { setListDate(info.dateStr.slice(0, 10)); calendar.current?.getApi().changeView('timeGridDay', info.dateStr.slice(0, 10)); } }}
         eventContent={info => <span className="block overflow-hidden px-1 py-0.5 text-[11px] leading-tight"><strong className="block truncate">{info.event.title}</strong><span className="truncate">{info.event.startStr.slice(11, 16)}–{info.event.endStr.slice(11, 16)}</span></span>}
       /></div>
     </div>
+    <AvailabilityList day={listDate} intervals={intervals} busy={busy} disabled={disabled} minDate={today} maxDate={shift(today, 90)}
+      onDayChange={day => { setListDate(day); calendar.current?.getApi().gotoDate(day); }}
+      onChoose={(day, start) => { setNotice(`Selected ${day} at ${start.slice(11)} EAT. Check your full duration below.`); onChoose(day, start); }} />
     <div className="border-t border-line bg-lilac/50 p-4 text-xs leading-relaxed text-muted">{notice || 'Choose a green interval to start a reservation. Month view opens the selected day. Scroll across the week on small screens.'}<br />Live availability snapshot · Your complete stay and price are checked again before confirmation.</div>
   </section>;
 }

@@ -16,12 +16,20 @@ it('offers keyboard-ready half-hour starts and readable booked intervals for one
   const onChoose = vi.fn();
   const user = userEvent.setup();
   render(<AvailabilityList day={day} intervals={intervals} busy={false} disabled={false} minDate={day} maxDate="2027-03-23" onDayChange={vi.fn()} onChoose={onChoose} />);
+  await user.tab();
+  expect(screen.getByText(/Browse times as a list/)).toHaveFocus();
+  // jsdom does not implement the native summary Enter toggle.
   await user.click(screen.getByText(/Browse times as a list/));
   expect(screen.getByRole('status')).toHaveTextContent('2 available start times on Wednesday, 23 December 2026.');
   expect(screen.getByText('10:00–11:00 · Booked')).toBeVisible();
   expect(screen.getByText('11:00–11:30 · Maintenance')).toBeVisible();
   expect(screen.getByText('11:30–12:00 · Past time')).toBeVisible();
-  await user.click(screen.getByRole('button', { name: '09:30–10:00 available on Wednesday, 23 December 2026' }));
+  await user.tab();
+  expect(screen.getByLabelText('Availability date')).toHaveFocus();
+  await user.tab();
+  await user.tab();
+  expect(screen.getByRole('button', { name: '09:30–10:00 available on Wednesday, 23 December 2026' })).toHaveFocus();
+  await user.keyboard('{Enter}');
   expect(onChoose).toHaveBeenCalledWith(day, `${day}T09:30`);
 });
 
