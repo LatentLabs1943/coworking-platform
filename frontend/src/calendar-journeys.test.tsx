@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { BookingDialog } from './components/BookingDialog';
+import { ReservationPlanner } from './components/ReservationPlanner';
 import { App } from './App';
 import { eatDate } from './utils';
 import type { Resource } from './types';
@@ -18,6 +19,19 @@ it('calendar selection uses the full server quote and blocks reserved starts', a
   await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm reservation' })).toBeEnabled());
   const call = fetcher.mock.calls.find(([path]) => path === '/api/quote'); expect(call).toBeDefined();
   expect(screen.getByLabelText('Start time')).toHaveValue(day + 'T09:00');
+});
+
+it('reservation planner opens a booking from the accessible daily time list', async () => {
+  const day = new Date(Date.parse(`${eatDate()}T12:00:00Z`) + 8 * 86_400_000).toISOString().slice(0, 10), onBook = vi.fn();
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => response(path.startsWith('/api/spaces')
+    ? { data: [{ resources: [resource] }], current_page: 1, last_page: 1 }
+    : { events: [{ start: `${day}T09:00`, end: `${day}T10:00`, state: 'available' }] })));
+  const user = userEvent.setup();
+  render(<ReservationPlanner onBook={onBook} revision={0} />);
+  await user.click(await screen.findByText(/Browse times as a list/));
+  fireEvent.change(screen.getByLabelText('Availability date'), { target: { value: day } });
+  await user.click(await screen.findByRole('button', { name: /09:30–10:00 available on/ }));
+  expect(onBook).toHaveBeenCalledWith(resource, `${day}T09:30`);
 });
 
 it('member access to the admin URL does not fetch private administrator data', async () => {
