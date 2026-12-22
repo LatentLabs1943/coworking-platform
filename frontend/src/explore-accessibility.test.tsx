@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { Explore } from './components/Explore';
 import type { Resource, Space } from './types';
@@ -16,14 +17,24 @@ const space = (pid: string, name: string): Space => ({
 const spaces = [space('highland', 'Highland House'), space('workshop', 'The Workshop')];
 
 function renderExplore() {
+  const onDetails = vi.fn();
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: spaces, current_page: 1, last_page: 1 }), {
     status: 200, headers: { 'Content-Type': 'application/json' },
   })));
-  render(<Explore demo onBook={vi.fn()} onDetails={vi.fn()} />);
+  render(<Explore demo onBook={vi.fn()} onDetails={onDetails} />);
+  return { onDetails };
 }
 
 it('names each space article for screen-reader landmark navigation', async () => {
   renderExplore();
   expect(await screen.findByRole('article', { name: 'Highland House' })).toBeVisible();
   expect(screen.getByRole('article', { name: 'The Workshop' })).toBeVisible();
+});
+
+it('distinguishes the two details actions and opens the selected space', async () => {
+  const { onDetails } = renderExplore();
+  const button = await screen.findByRole('button', { name: 'Details for The Workshop' });
+  expect(screen.getByRole('button', { name: 'Details for Highland House' })).toBeVisible();
+  await userEvent.click(button);
+  expect(onDetails).toHaveBeenCalledWith(spaces[1]);
 });
