@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+import axe from 'axe-core';
 import { Explore } from './components/Explore';
 import type { Resource, Space } from './types';
 
@@ -21,8 +22,8 @@ function renderExplore(data = spaces) {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data, current_page: 1, last_page: 1 }), {
     status: 200, headers: { 'Content-Type': 'application/json' },
   })));
-  render(<Explore demo onBook={onBook} onDetails={onDetails} />);
-  return { onDetails, onBook };
+  const { container } = render(<main><Explore demo onBook={onBook} onDetails={onDetails} /></main>);
+  return { container, onDetails, onBook };
 }
 
 it('names each space article for screen-reader landmark navigation', async () => {
@@ -54,4 +55,11 @@ it('explains a disabled unpriced resource in both its visible and spoken label',
   const button = await screen.findByRole('button', { name: 'Price unavailable for Window desk at The Quiet Room' });
   expect(button).toBeDisabled();
   expect(button).toHaveTextContent('Price unavailable');
+});
+
+it('keeps the discovery form and result cards structurally accessible', async () => {
+  const { container } = renderExplore();
+  await screen.findByRole('article', { name: 'Highland House' });
+  // jsdom cannot measure rendered color contrast; a live browser check covers visible colors.
+  expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
 });
