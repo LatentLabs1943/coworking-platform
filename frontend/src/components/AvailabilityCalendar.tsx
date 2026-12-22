@@ -34,6 +34,9 @@ export function calendarPeriodTitle(view: string, start: string, end: string, fa
   if (view === 'timeGridWeek') return `${formatPeriodDay(start)} – ${formatPeriodDay(shift(end, -1))}`;
   return fallback;
 }
+export function calendarEventLabel(start: string, end: string, state: CalendarState) {
+  return `${labels[state]}, ${formatPeriodDay(start.slice(0, 10), true)}, ${start.slice(11, 16)}–${end.slice(11, 16)} EAT`;
+}
 const views = [['dayGridMonth', 'Month'], ['timeGridWeek', 'Week'], ['timeGridDay', 'Day']] as const;
 export function calendarEvents(intervals: CalendarInterval[], month: boolean, selected: string) {
   return intervals.flatMap(interval => {
@@ -106,6 +109,7 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
         dayHeaderFormat={{ weekday: 'short', day: 'numeric' }}
         validRange={validRange} datesSet={datesSet} nowIndicator={true} editable={false} dayMaxEvents={3}
         events={calendarEvents(intervals, view === 'dayGridMonth', selected)} eventClick={pick} eventInteractive={true}
+        eventDidMount={info => info.el.setAttribute('aria-label', calendarEventLabel(info.event.startStr, info.event.endStr, info.event.extendedProps.state as CalendarState))}
         dateClick={info => { if (view === 'dayGridMonth' && !busy && !disabled) { setListDate(info.dateStr.slice(0, 10)); calendar.current?.getApi().changeView('timeGridDay', info.dateStr.slice(0, 10)); } }}
         eventContent={info => <span className="block overflow-hidden px-1 py-0.5 text-[11px] leading-tight"><strong className="block truncate">{info.event.title}</strong><span className="truncate">{info.event.startStr.slice(11, 16)}–{info.event.endStr.slice(11, 16)}</span></span>}
       /></div>
