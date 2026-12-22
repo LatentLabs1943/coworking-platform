@@ -46,4 +46,7 @@ it('allows a date change and prevents selection while disabled or loading', asyn
   fireEvent.change(screen.getByLabelText('Availability date'), { target: { value: '2026-12-24' } });
   expect(onDayChange).toHaveBeenCalledWith('2026-12-24');
   expect(onChoose).not.toHaveBeenCalled();
+  rerender(<AvailabilityList day={day} intervals={[]} busy={false} error="Network unavailable" disabled={false} minDate={day} maxDate="2027-03-23" onDayChange={onDayChange} onChoose={onChoose} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Times could not be loaded');
+  expect(screen.queryByText(/No opening hours/)).not.toBeInTheDocument();
 });

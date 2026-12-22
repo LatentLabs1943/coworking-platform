@@ -23,8 +23,8 @@ function piecesForDay(intervals: CalendarInterval[], day: string) {
   });
 }
 
-export function AvailabilityList({ day, intervals, busy, disabled, minDate, maxDate, onDayChange, onChoose }: {
-  day: string; intervals: CalendarInterval[]; busy: boolean; disabled: boolean; minDate: string; maxDate: string;
+export function AvailabilityList({ day, intervals, busy, error = '', disabled, minDate, maxDate, onDayChange, onChoose }: {
+  day: string; intervals: CalendarInterval[]; busy: boolean; error?: string; disabled: boolean; minDate: string; maxDate: string;
   onDayChange: (day: string) => void; onChoose: (day: string, start: string) => void;
 }) {
   const pieces = piecesForDay(intervals, day);
@@ -36,9 +36,9 @@ export function AvailabilityList({ day, intervals, busy, disabled, minDate, maxD
       <label className="block max-w-xs text-sm font-medium text-ink">Availability date
         <input type="date" className="mt-1" value={day} min={minDate} max={maxDate} disabled={disabled} onChange={event => { if (event.target.value) onDayChange(event.target.value); }} />
       </label>
-      <p className="helper my-3 text-sm" role="status">{busy ? 'Loading times…' : `${available} available start ${available === 1 ? 'time' : 'times'} on ${readableDay}.`}</p>
-      {!busy && !pieces.length && <p className="helper text-sm">No opening hours on this date. Try another day.</p>}
-      {!busy && pieces.length > 0 && <ul className="grid gap-2 sm:grid-cols-2" aria-label={`Availability for ${readableDay}`}>
+      <p className="helper my-3 text-sm" role="status">{busy ? 'Loading times…' : error ? `Times could not be loaded for ${readableDay}. Use Refresh calendar to try again.` : `${available} available start ${available === 1 ? 'time' : 'times'} on ${readableDay}.`}</p>
+      {!busy && !error && !pieces.length && <p className="helper text-sm">No opening hours on this date. Try another day.</p>}
+      {!busy && !error && pieces.length > 0 && <ul className="grid gap-2 sm:grid-cols-2" aria-label={`Availability for ${readableDay}`}>
         {pieces.map(piece => {
           const time = `${piece.start.slice(11, 16)}–${piece.end.slice(11, 16)}`;
           return <li key={`${piece.start}-${piece.state}`} className="min-w-0">
