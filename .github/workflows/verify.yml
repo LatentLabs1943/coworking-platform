@@ -38,6 +38,7 @@ jobs:
       - run: cp .env.example .env && php artisan key:generate
       - run: php artisan test --compact
       - run: python3 scripts/check_concurrency.py
+      - run: python3 scripts/test_readiness.py
       - name: Run application checks on PostgreSQL
         run: php artisan test --compact
         env:
