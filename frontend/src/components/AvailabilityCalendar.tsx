@@ -26,6 +26,17 @@ const colors: Record<CalendarState, [string, string]> = {
 };
 const shift = (date: string, days: number) => new Date(Date.parse(date + 'T12:00Z') + days * 86400000).toISOString().slice(0, 10);
 const plusHalfHour = (time: string) => new Date(Date.parse(time + ':00Z') + 1800000).toISOString().slice(0, 16);
+const formatPeriodDay = (day: string, full = false) => new Intl.DateTimeFormat('en-GB', full
+  ? { dateStyle: 'full', timeZone: 'UTC' }
+  : { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
+export function calendarPeriodTitle(view: string, start: string, end: string, fallback: string) {
+  if (view === 'timeGridDay') return formatPeriodDay(start, true);
+  if (view === 'timeGridWeek') return `${formatPeriodDay(start)} – ${formatPeriodDay(shift(end, -1))}`;
+  return fallback;
+}
+export function calendarEventLabel(start: string, end: string, state: CalendarState) {
+  return `${labels[state]}, ${formatPeriodDay(start.slice(0, 10), true)}, ${start.slice(11, 16)}–${end.slice(11, 16)} EAT`;
+}
 const views = [['dayGridMonth', 'Month'], ['timeGridWeek', 'Week'], ['timeGridDay', 'Day']] as const;
 export function calendarEvents(intervals: CalendarInterval[], month: boolean, selected: string) {
   return intervals.flatMap(interval => {
@@ -50,8 +61,8 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
   const today = eatDate();
   const validRange = useMemo(() => ({ start: today.slice(0, 7) + '-01', end: shift(today, 91) }), [today]);
   const datesSet = useCallback((info: DatesSetInfo) => {
-    setTitle(info.view.title); setView(info.view.type);
     const start = info.startStr.slice(0, 10), end = info.endStr.slice(0, 10);
+    setTitle(calendarPeriodTitle(info.view.type, start, end, info.view.title)); setView(info.view.type);
     setRange(old => old.start === start && old.end === end ? old : { start, end });
     const month = shift(start, 7).slice(0, 7);
     setListDate(current => {
@@ -83,7 +94,7 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
   }
   return <section className="co-calendar my-5 min-w-0 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_30px_#24203306]" aria-label="Availability calendar" aria-busy={busy}>
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line p-4 sm:p-5">
-      <div><p className="eyebrow mb-1 text-[10px] text-purple">MAKE ROOM IN YOUR DAY</p><h3 className="mb-0 text-xl">{title}</h3><p className="helper mt-1 text-xs">{resource.name} · Addis Ababa / EAT</p></div>
+      <div><p className="eyebrow mb-1 text-[10px] text-purple">MAKE ROOM IN YOUR DAY</p><h3 className="mb-0 text-xl" aria-live="polite" aria-atomic="true">{title}</h3><p className="helper mt-1 text-xs">{resource.name} · Addis Ababa / EAT</p></div>
       <div className="flex rounded-xl bg-lilac p-1" role="group" aria-label="Calendar view">{views.map(([id, label]) => <button key={id} type="button" className={'rounded-lg px-3 py-2 text-sm font-semibold ' + (view === id ? 'bg-surface text-ink shadow-sm' : 'text-muted')} aria-pressed={view === id} disabled={disabled} onClick={() => calendar.current?.getApi().changeView(id)}>{label}</button>)}</div>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><div className="flex items-center gap-2"><button type="button" className="icon-button" aria-label="Previous calendar period" disabled={disabled || range.start <= today} onClick={() => calendar.current?.getApi().prev()}>←</button><button type="button" className="text-button no-underline" disabled={disabled} onClick={() => calendar.current?.getApi().gotoDate(today)}>Today</button><button type="button" className="icon-button" aria-label="Next calendar period" disabled={disabled || range.end > shift(today, 90)} onClick={() => calendar.current?.getApi().next()}>→</button></div><button className="text-button" type="button" disabled={disabled || busy} onClick={() => onRefresh ? onRefresh() : setRefresh(n => n + 1)}>Refresh calendar</button></div>
@@ -98,6 +109,7 @@ export function AvailabilityCalendar({ resource, date, selected, disabled, onCho
         dayHeaderFormat={{ weekday: 'short', day: 'numeric' }}
         validRange={validRange} datesSet={datesSet} nowIndicator={true} editable={false} dayMaxEvents={3}
         events={calendarEvents(intervals, view === 'dayGridMonth', selected)} eventClick={pick} eventInteractive={true}
+        eventDidMount={info => info.el.setAttribute('aria-label', calendarEventLabel(info.event.startStr, info.event.endStr, info.event.extendedProps.state as CalendarState))}
         dateClick={info => { if (view === 'dayGridMonth' && !busy && !disabled) { setListDate(info.dateStr.slice(0, 10)); calendar.current?.getApi().changeView('timeGridDay', info.dateStr.slice(0, 10)); } }}
         eventContent={info => <span className="block overflow-hidden px-1 py-0.5 text-[11px] leading-tight"><strong className="block truncate">{info.event.title}</strong><span className="truncate">{info.event.startStr.slice(11, 16)}–{info.event.endStr.slice(11, 16)}</span></span>}
       /></div>
