@@ -35,7 +35,7 @@ describe('member journeys', () => {
     });
     vi.stubGlobal('fetch', fetcher); const user = userEvent.setup(); render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Find your workspace' }));
-    await user.click(await screen.findByRole('button', { name: 'View times' }));
+    await user.click(await screen.findByRole('button', { name: 'View times for Focus desk at The Workshop' }));
     await user.type(screen.getByLabelText('Email'), member.email); await user.type(screen.getByLabelText('Password'), 'test-password');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Sign in$/ }));
     await user.click(await screen.findByRole('button', { name: '08:00 available' }));

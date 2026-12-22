@@ -16,13 +16,13 @@ const space = (pid: string, name: string): Space => ({
 
 const spaces = [space('highland', 'Highland House'), space('workshop', 'The Workshop')];
 
-function renderExplore() {
-  const onDetails = vi.fn();
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: spaces, current_page: 1, last_page: 1 }), {
+function renderExplore(data = spaces) {
+  const onDetails = vi.fn(), onBook = vi.fn();
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data, current_page: 1, last_page: 1 }), {
     status: 200, headers: { 'Content-Type': 'application/json' },
   })));
-  render(<Explore demo onBook={vi.fn()} onDetails={onDetails} />);
-  return { onDetails };
+  render(<Explore demo onBook={onBook} onDetails={onDetails} />);
+  return { onDetails, onBook };
 }
 
 it('names each space article for screen-reader landmark navigation', async () => {
@@ -37,4 +37,21 @@ it('distinguishes the two details actions and opens the selected space', async (
   expect(screen.getByRole('button', { name: 'Details for Highland House' })).toBeVisible();
   await userEvent.click(button);
   expect(onDetails).toHaveBeenCalledWith(spaces[1]);
+});
+
+it('distinguishes resources with the same name at different spaces', async () => {
+  const { onBook } = renderExplore();
+  const button = await screen.findByRole('button', { name: 'View times for Window desk at The Workshop' });
+  expect(screen.getByRole('button', { name: 'View times for Window desk at Highland House' })).toBeVisible();
+  await userEvent.click(button);
+  expect(onBook).toHaveBeenCalledWith(spaces[1].resources[0]);
+});
+
+it('explains a disabled unpriced resource in both its visible and spoken label', async () => {
+  const unpriced = space('quiet', 'The Quiet Room');
+  unpriced.resources[0].hourly_rate = null;
+  renderExplore([unpriced]);
+  const button = await screen.findByRole('button', { name: 'Price unavailable for Window desk at The Quiet Room' });
+  expect(button).toBeDisabled();
+  expect(button).toHaveTextContent('Price unavailable');
 });

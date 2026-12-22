@@ -5,6 +5,11 @@ import { money, values } from '../utils';
 import { HeroPlan, SpacePlan } from './Artwork';
 import { Dialog, ErrorMessage, HoursList, Pagination } from './common';
 
+function resourceActionLabel(resource: Resource) {
+  if (resource.status !== 'available') return 'Unavailable';
+  return resource.hourly_rate === null ? 'Price unavailable' : 'View times';
+}
+
 export function Explore({ demo, onBook, onDetails }: { demo: boolean; onBook: (resource: Resource) => void; onDetails: (space: Space) => void }) {
   const defaults = { search: '', type: '', capacity: '1' };
   const [filters, setFilters] = useState(defaults), [page, setPage] = useState(1);
@@ -40,7 +45,7 @@ export function Explore({ demo, onBook, onDetails }: { demo: boolean; onBook: (r
       <div className={`relative flex text-on-lime h-[150px] items-center justify-center overflow-hidden p-[25px] min-[651px]:h-auto min-[651px]:min-h-[280px] [&_svg]:h-[160px] [&_svg]:w-[210px] [&_svg]:-rotate-9 min-[651px]:[&_svg]:h-auto min-[651px]:[&_svg]:w-full ${index % 2 ? 'bg-[#e7edda]' : 'bg-[#e6e0f3]'}`} aria-hidden="true"><span className="absolute top-[19px] left-[19px] font-display text-[11px] tracking-[.08em]">SPACE TO THINK.</span><SpacePlan /></div>
       <div className="p-[22px] min-[651px]:px-7 min-[651px]:py-6"><div className="flex items-start justify-between gap-[15px]"><div><h3 id={`space-${space.pid}-title`} className="mb-[7px] text-[25px] min-[651px]:text-[26px]">{space.name}</h3><span className="text-sm text-muted">{space.location}</span></div><button className="text-button" aria-label={`Details for ${space.name}`} onClick={() => onDetails(space)}>Details</button></div>
         <p className="mt-4 mb-3 text-base leading-[1.7] text-muted">{space.description}</p><div className="tags">{space.amenities.map(a => <span className="tag" key={a.pid}>{a.name}</span>)}</div>
-        {space.resources.map(a => <div className="resource-row" key={a.pid}><div className="min-w-0 flex-1"><h4>{a.name}</h4><small>{a.type === 'desk' ? `Desk · ${a.desk_type?.replaceAll('_', ' ')}` : `${a.capacity} people · Meeting room`}</small></div><span className="price">{a.hourly_rate === null ? 'Unpriced' : money(a.hourly_rate)}<small>ETB / hour</small></span><button className={`button ${a.status === 'available' ? 'button-lime' : ''}`} disabled={busy || a.status !== 'available' || a.hourly_rate === null} onClick={() => onBook(a)}>{a.status === 'available' ? 'View times' : 'Unavailable'}</button></div>)}
+        {space.resources.map(a => <div className="resource-row" key={a.pid}><div className="min-w-0 flex-1"><h4>{a.name}</h4><small>{a.type === 'desk' ? `Desk · ${a.desk_type?.replaceAll('_', ' ')}` : `${a.capacity} people · Meeting room`}</small></div><span className="price">{a.hourly_rate === null ? 'Unpriced' : money(a.hourly_rate)}<small>ETB / hour</small></span><button className={`button ${a.status === 'available' && a.hourly_rate !== null ? 'button-lime' : ''}`} aria-label={`${resourceActionLabel(a)} for ${a.name} at ${space.name}`} disabled={busy || a.status !== 'available' || a.hourly_rate === null} onClick={() => onBook(a)}>{resourceActionLabel(a)}</button></div>)}
       </div>
     </article>)}</div>
     {!busy && !error && !visible.length && <div className="empty"><h3>No spaces match these filters.</h3><p>Try a different neighborhood, resource or capacity.</p></div>}
